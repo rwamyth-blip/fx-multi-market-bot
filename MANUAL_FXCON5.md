@@ -223,7 +223,7 @@ Dashboard ใช้ฟังก์ชันนี้สร้าง dropdown แ
 | `trade_cooldown_sec` | `60` | cooldown ต่อ symbol |
 | `signal_fresh_minutes` | `2.0` | freshness ของ signal |
 | `session_filter` | `False` | เปิด/ปิด session filter |
-| `min_confidence` | **60** | confidence ขั้นต่ำ (%) |
+| `min_confidence` | **50** | confidence ขั้นต่ำ (%) |
 
 ### 5.4 Session Filter
 
@@ -319,8 +319,8 @@ Partial profit ของโค้ดล่าสุด:
 |---|---|
 | `require_htf_bias` | `True` |
 | `require_liquidity_sweep` | `False` |
-| `require_bos_or_choch` | `True` |
-| `require_ob_or_fvg` | `True` |
+| `require_bos_or_choch` | `False` (โหมดกลาง) |
+| `require_ob_or_fvg` | `False` (โหมดกลาง) |
 | `pinbar_strength_min` | `1.2` (ยังไม่บังคับในโค้ดปัจจุบัน) |
 | `candle_patterns` | `["BullEng","BearEng","Hammer","Pierce","DarkC","MStar","EStar"]` (ยังไม่ใช้เป็น whitelist) |
 
@@ -406,7 +406,7 @@ Partial profit ของโค้ดล่าสุด:
 | `order_mode` | `"MARKET_ONLY"` |
 | `pending_atr_buffer` | `0.3` |
 | `pending_expire_minutes` | `60` |
-| `bos_choch_lookback` | `3` |
+| `bos_choch_lookback` | `5` |
 | `manage_manual_orders` | `False` |
 | `use_external_signals` | `True` |
 
@@ -491,7 +491,7 @@ python -c "import FXCON5 as f; print(f.get_symbol_group_summary()['total']); [pr
 |---|---|---|
 | `[WARN] โหลด YfinanceImport.py ไม่ได้` | ไฟล์หาย/ชื่อไม่ตรง | ตรวจไฟล์ `YfinanceImport.py` ในโฟลเดอร์เดียวกับ FXCON5 |
 | symbol หายจาก Dashboard | `data_source="mt5"` และ broker ไม่มี symbol | ใช้ symbol ที่ broker รองรับ หรือเปลี่ยนเป็น yfinance ถ้าเป็นหุ้น |
-| EA ไม่เปิดไม้ | `max_positions=5`, `max_positions_same_direction=2`, `entry_htf_filter`, `min_confidence=60` | ตรวจ log และสถานะพอร์ต |
+| EA ไม่เปิดไม้ | `max_positions=5`, `max_positions_same_direction=2`, `entry_htf_filter`, `min_confidence=50` | ตรวจ log และสถานะพอร์ต |
 | เปิดไม้เดิมซ้ำ | `pyramid=False` | ตั้งใจลดความเสี่ยง |
 | ไม้ไม่ถูก partial | ใช้โค้ดเก่า/`volume_min` ไม่ผ่าน | ใช้โค้ดล่าสุดและ restart |
 | Dashboard แสดงคนละ symbol กับ EA | Dashboard โหลด FXCON5 แต่ EA อาจโหลด MPN_CONFIG | ตรวจ `FX5_DASH_CONFIG` และ config source ใน log |
@@ -505,7 +505,7 @@ python -c "import FXCON5 as f; print(f.get_symbol_group_summary()['total']); [pr
 - [ ] `magic=654321`
 - [ ] `max_lot=0.5`, `risk_per_trade=0.005`, `risk_reward=1.5`
 - [ ] `max_positions=5`, `max_positions_same_direction=2`, `pyramid=False`
-- [ ] `min_confidence=60`
+- [ ] `min_confidence=50`
 - [ ] `use_partial_profit=True`
 - [ ] `entry_htf_filter=True` และค่า EMA ตรงกับแผน
 - [ ] `YfinanceImport.py` อยู่ครบ

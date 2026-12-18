@@ -19,7 +19,7 @@
 - Trading Engine 2 ตัวแยก magic กัน
 - Dashboard 2 instance จัดกลุ่ม symbol ตามตลาดและหมวดหมู่หุ้น
 - ระบบควบคุมความเสี่ยง: risk ต่อไม้, เพดาน lot, จำนวนไม้สูงสุด, จำกัดทิศทางเดียวกัน, ไม่เปิดเพิ่มไม้ซ้ำ
-- ตัวกรองเข้าไม้: confidence, trend TF ใหญ่ EMA (FX5), เงื่อนไข SMC (BOS/CHOCH, OB/FVG, liquidity sweep)
+- ตัวกรองเข้าไม้: confidence, trend TF ใหญ่ EMA (FX5), เงื่อนไข SMC แบบตั้งค่าได้ (BOS/CHOCH, OB/FVG, liquidity sweep)
 - ระบบออกไม้: SL/TP ตาม ATR, partial profit ที่ 1R + breakeven, trailing/reversal แบบเลือกเปิดได้
 - Legacy candlestick/SMC evaluator และการผสมน้ำหนัก engine
 - Watchlist หุ้นจาก Yahoo Finance (`YfinanceImport.py`)
@@ -140,7 +140,9 @@ python -c "import MPN_CONFIG as m; print(m.CONFIG['magic'], len(m.CONFIG['symbol
 | จำนวนไม้ต่อ symbol | 1 |
 | จำนวนไม้ทิศทางเดียวกันสูงสุด | 2 |
 | Pyramiding | ปิด |
-| Confidence ขั้นต่ำ | 60% |
+| Confidence ขั้นต่ำ | 50% (โหมด Medium) |
+| Weighted score thresholds | ±5 |
+| Candle min reliability | Moderate |
 | Risk/Reward | 1.5 |
 | Partial profit | เปิด (ปิดครึ่งที่ 1R + breakeven) |
 | Higher-timeframe filter (FX5) | M15 EMA20/EMA50 |

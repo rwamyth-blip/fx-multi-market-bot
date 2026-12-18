@@ -204,7 +204,7 @@ XAUUSD XAUJPY XAUEUR XAUCNH
 | `trade_cooldown_sec` | `60` | เว้นเวลาเทรดซ้ำ symbol เดิม |
 | `min_hold_bars` | `2` | **unused** (เก็บไว้เพื่อ compatibility) |
 | `signal_fresh_minutes` | `2.0` | อายุสัญญาณสูงสุด |
-| `min_confidence` | **60** | confidence ขั้นต่ำก่อนเปิดไม้ |
+| `min_confidence` | **50** | confidence ขั้นต่ำก่อนเปิดไม้ (โหมดกลาง) |
 
 ---
 
@@ -339,8 +339,8 @@ set FX5_AI_ENABLED=1
 |---|---|---|
 | `require_htf_bias` | `True` | signal ต้องสอดคล้อง trend |
 | `require_liquidity_sweep` | `False` | ไม่บังคับ sweep |
-| `require_bos_or_choch` | `True` | ต้องมี BOS/CHOCH/MSS |
-| `require_ob_or_fvg` | `True` | ต้องมี OB หรือ FVG |
+| `require_bos_or_choch` | `False` | ไม่บังคับในโหมดกลาง (เดิม True) |
+| `require_ob_or_fvg` | `False` | ไม่บังคับในโหมดกลาง (เดิม True) |
 | `require_candlestick` | `True` | **ยังไม่ถูกบังคับใน MPN_EA ปัจจุบัน** |
 | `require_volume_spike` | `False` | **ยังไม่ถูกบังคับใน MPN_EA ปัจจุบัน** |
 | `volume_spike_mult` | `1.0` | เก็บไว้สำหรับส่วนขยาย |
@@ -355,12 +355,12 @@ set FX5_AI_ENABLED=1
 
 | Key | ค่า |
 |---|---|
-| `weighted_buy_threshold` | `50` |
-| `weighted_sell_threshold` | `-50` |
+| `weighted_buy_threshold` | `5` |
+| `weighted_sell_threshold` | `-5` |
 | `enable_dynamic_weights` | `True` |
 | `lookback_performance` | `50` |
 | `use_candle_confirmation` | `True` |
-| `candle_min_reliability` | `"High"` |
+| `candle_min_reliability` | `"Moderate"` |
 | `candle_weight_high` | `4.0` |
 | `candle_weight_moderate` | `2.0` |
 | `candle_weight_low_moderate` | `1.0` |
@@ -419,9 +419,9 @@ set FX5_AI_ENABLED=1
 | `index_default_contracts` | `1` |
 | `use_mpn` | `True` |
 | `weight_mpn` | `0.30` |
-| `mpn_confidence_min` | `60` |
+| `mpn_confidence_min` | `50` |
 
-> ค่า `mpn_confidence_min` ถูกปรับเป็น `60` ให้ตรงกับ `FXCON5.py` แล้ว (ค่าเดิม 50)
+> ค่า `mpn_confidence_min` ถูกปรับเป็น `50` ให้ตรงกับ `FXCON5.py` แล้ว (โหมดกลาง)
 
 ---
 
@@ -460,7 +460,7 @@ python MPN_CONFIG.py
 - [ ] `magic` เป็น `123456` และไม่ซ้ำกับ FX5 (`654321`)
 - [ ] เปิดด้วย `BlueSigma Installation.bat` และพอร์ต `9115/9116/9192`
 - [ ] `max_lot=0.5`, `risk_per_trade=0.005`, `max_positions=5`, `max_positions_same_direction=2`
-- [ ] `pyramid=False`, `min_confidence=60`
+- [ ] `pyramid=False`, `min_confidence=50`
 - [ ] `risk_reward=1.5`, `use_partial_profit=True`
 - [ ] `manage_manual_orders=False` (ค่าเริ่มต้น)
 - [ ] ปิด/restart EA หลังแก้ไฟล์

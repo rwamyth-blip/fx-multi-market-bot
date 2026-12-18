@@ -19,7 +19,7 @@ Both engines can run at the same time because they use separate magic numbers, p
 - Two independent trading engines with separate magic numbers
 - Two dashboard instances with grouped symbol selection by market/category
 - Risk controls: risk per trade, maximum lot, maximum positions, same-direction limit, no pyramiding
-- Entry filters: confidence threshold, higher-timeframe EMA trend filter (FX5), SMC requirements (BOS/CHOCH, OB/FVG, liquidity sweep)
+- Entry filters: confidence threshold, higher-timeframe EMA trend filter (FX5), configurable SMC requirements (BOS/CHOCH, OB/FVG, liquidity sweep)
 - Exit management: ATR-based SL/TP, partial profit at 1R + breakeven, optional trailing and reversal exit
 - Legacy candlestick/SMC evaluator and weighted engine blending
 - Yahoo Finance stock watchlists (`YfinanceImport.py`)
@@ -140,7 +140,9 @@ Running both engines at the same time doubles total exposure. Each engine counts
 | Max positions per symbol | 1 |
 | Max positions same direction | 2 |
 | Pyramiding | Disabled |
-| Min confidence | 60% |
+| Min confidence | 50% (Medium profile) |
+| Weighted score thresholds | ±5 |
+| Candle min reliability | Moderate |
 | Risk/Reward | 1.5 |
 | Partial profit | Enabled (close half at 1R + breakeven) |
 | Higher-timeframe filter (FX5) | M15 EMA20/EMA50 |

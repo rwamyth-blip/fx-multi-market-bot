@@ -627,8 +627,8 @@ CONFIG = {
     "weight_candle": 4,
     "require_htf_bias": True,
     "require_liquidity_sweep": False,
-    "require_bos_or_choch": True,
-    "require_ob_or_fvg": True,
+    "require_bos_or_choch": False,       # [v3.9 MEDIUM] เดิม True
+    "require_ob_or_fvg": False,          # [v3.9 MEDIUM] เดิม True
     "pinbar_strength_min": 1.2,
     "candle_patterns": ["BullEng","BearEng","Hammer","Pierce","DarkC","MStar","EStar"],
     
@@ -708,7 +708,7 @@ CONFIG = {
     "order_mode": "MARKET_ONLY",
     "pending_atr_buffer": 0.3,
     "pending_expire_minutes": 60,
-    "bos_choch_lookback": 3,
+    "bos_choch_lookback": 5,             # [v3.9 MEDIUM] ตรวจ BOS/CHOCH/OB/FVG ย้อนหลัง 5 แท่ง
 
     # =========================================================
     # REALTIME MOST ACTIVE SCANNER — AI ตรวจจับหุ้น Most Active
@@ -730,7 +730,7 @@ CONFIG = {
     # =========================================================
     "use_mpn": True,                     # เปิดใช้ MPN.py SmartMoneyEA ใน FX5
     "weight_mpn": 0.30,                  # น้ำหนักสัญญาณ MPN ใน combine
-    "mpn_confidence_min": 60,            # [v3.8] confidence ขั้นต่ำของ MPN signal (เดิม 50)
+    "mpn_confidence_min": 50,            # [v3.9 MEDIUM] confidence ขั้นต่ำของ MPN signal
 
     # --- FX5.py compatibility aliases (FXCON5 ไม่มี key เหล่านี้) ---
     "weight_legacy": 0.25,               # = legacy_weight (FX5 อ่านชื่อนี้)
@@ -842,7 +842,7 @@ CONFIG = {
     "risk_per_trade_crypto": 0.003,      # [v3.7] crypto เสี่ยง 0.3% ต่อไม้ (เดิม 1.0%)
     "sl_atr_mult": 1.5,                  # SL = ATR × 1.5 (กลาง ๆ ระหว่าง 1.2–2.0)
     "sl_atr_mult_crypto": 2.0,           # crypto ผันผวนสูง → SL กว้างขึ้น
-    "min_confidence": 60,                # [v3.8] confidence ขั้นต่ำ (%) ก่อนเปิดออเดอร์ (เดิม 50)
+    "min_confidence": 50,                # [v3.9 MEDIUM] confidence ขั้นต่ำ (%) (โหมดกลาง)
     "crypto_max_lot": 0.05,              # [v3.7] เพดาน lot ต่อออเดอร์ crypto (เดิม 0.10)
 
     # [v3.8] Higher-timeframe trend filter — กรองสัญญาณ M1 ที่สวน trend TF ใหญ่

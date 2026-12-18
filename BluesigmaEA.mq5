@@ -1,10 +1,10 @@
 //+------------------------------------------------------------------+
-//|                  MPN_EA_Launcher.mq5                             |
-//|           MarketPulse Nexus EA Launcher                         |
+//|                  BluesigmaEA.mq5                                 |
+//|           MarketPulse Nexus / FX5 Python EA Launcher            |
 //|           Direct cmd.exe call (no .bat file needed)            |
 //+------------------------------------------------------------------+
-#property copyright "MarketPulse Nexus EA Launcher v1.0"
-#property version   "1.00"
+#property copyright "MarketPulse Nexus EA Launcher v1.1"
+#property version   "1.10"
 #property strict
 
 //+------------------------------------------------------------------+
@@ -19,6 +19,11 @@
 
 #import "shell32.dll"
    int ShellExecuteW(int hwnd, string lpOperation, string lpFile, string lpParameters, string lpDirectory, int nShowCmd);
+#import
+
+#import "user32.dll"
+   int FindWindowW(string lpClassName, string lpWindowName);
+   int IsWindow(int hWnd);
 #import
 
 //+------------------------------------------------------------------+
@@ -77,7 +82,7 @@ string GetEnvVar(string name)
 //+------------------------------------------------------------------+
 int OnInit()
 {
-   Print("MPN_EA_Launcher v1.01: Initializing...");
+   Print("BluesigmaEA launcher v1.10: Initializing...");
    Print("📌 Make sure: Allow DLL imports = ON, MT5 Run as Admin");
 
    pythonExe = PythonPath;
@@ -88,9 +93,11 @@ int OnInit()
    if(workDir == "")
       workDir = GetEnvVar("MPN_DIR");
    if(workDir == "")
+      workDir = GetEnvVar("FX5_DIR");
+   if(workDir == "")
    {
-      Print("❌ WorkingDir is empty and MPN_DIR is not set.");
-      Print("   Set the MPN_DIR environment variable to the folder that contains ", ScriptPath);
+      Print("❌ WorkingDir is empty and MPN_DIR/FX5_DIR is not set.");
+      Print("   Set the MPN_DIR (or FX5_DIR) environment variable to the folder that contains ", ScriptPath);
       Print("   (or fill the WorkingDir input with that absolute path).");
       return INIT_FAILED;
    }
@@ -121,7 +128,7 @@ int OnInit()
    Print("✅ Script exists.");
    
    StartPythonEA();
-   EventSetTimer(CheckInterval);
+   EventSetTimer(CheckInterval > 0 ? CheckInterval : 15);
    Print("✅ MPN Launcher ready. Press R to restart, S for status.");
    return INIT_SUCCEEDED;
 }
@@ -134,9 +141,26 @@ void OnDeinit(const int reason)
 }
 
 //+------------------------------------------------------------------+
+//| ตรวจว่าหน้าต่าง console ของ Python ยังเปิดอยู่จริงหรือไม่         |
+//| (รองรับทั้ง classic console และ Windows Terminal)               |
+//+------------------------------------------------------------------+
+bool IsLauncherWindowAlive()
+{
+   int hWnd = FindWindowW("ConsoleWindowClass", windowTitle);
+   if(hWnd == 0)
+      hWnd = FindWindowW("CASCADIA_HOSTING_WINDOW_CLASS", windowTitle);
+   return (hWnd != 0 && IsWindow(hWnd) != 0);
+}
+
+//+------------------------------------------------------------------+
 void OnTimer()
 {
    if(!AutoRestart) return;
+   if(isRunning && !IsLauncherWindowAlive())
+   {
+      Print("⚠️ Python EA window not found - process may have stopped.");
+      isRunning = false;
+   }
    if(!isRunning)
    {
       Print("⚠️ EA stopped. Restarting...");
@@ -151,8 +175,11 @@ void StartPythonEA()
 {
    if(isRunning) { Print("⚠️ Already running."); return; }
    
-   // สร้างคำสั่ง: cmd.exe /c start "title" python.exe "script.py"
-   string cmdLine = "/c start \"" + windowTitle + "\" \"" + pythonExe + "\" \"" + scriptFullPath + "\"";
+   // สร้างคำสั่ง: cmd.exe /c start "title" python.exe -u "script.py"
+   // -u = unbuffered log เพื่อให้เห็น output ในหน้าต่าง console ทันที
+   string minFlag = ShowConsole ? "" : "/MIN ";
+   string cmdLine = "/c start \"" + windowTitle + "\" " + minFlag +
+                    "\"" + pythonExe + "\" -u \"" + scriptFullPath + "\"";
    Print("🚀 Launching: cmd.exe ", cmdLine);
    
    int showCmd = ShowConsole ? 1 : 0;
@@ -205,7 +232,9 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
       }
       if(lparam == 83) // S
       {
-         Print("📊 Status: ", isRunning ? "✅ Running" : "❌ Stopped");
+         bool alive = IsLauncherWindowAlive();
+         Print("📊 Status: ", (isRunning && alive) ? "✅ Running" : "❌ Stopped",
+               " (windowTitle=", windowTitle, ")");
       }
    }
 }

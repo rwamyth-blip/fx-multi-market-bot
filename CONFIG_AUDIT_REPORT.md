@@ -47,7 +47,7 @@
 - `manage_manual_orders`: True → **False**
 - `use_risk_based_sizing`: False → **True**
 - `use_onchain`: False → **True**
-- `mpn_confidence_min`: 50 → **60**
+- `mpn_confidence_min`: 50 → 60 → **50 (medium profile)**
 
 ใน `FXCON5.py`:
 
@@ -67,7 +67,7 @@
 | `max_positions_per_symbol` | 1 | 1 |
 | `max_positions_same_direction` | 2 | 2 |
 | `pyramid` | False | False |
-| `min_confidence` | 60 | 60 |
+| `min_confidence` | 50 | 50 |
 | `use_partial_profit` | True | True |
 | `use_smc_trailing` | False | False |
 | `close_on_reversal` | False | False |
@@ -115,7 +115,7 @@ require_candlestick, require_volume_spike, volume_spike_mult, pinbar_strength_mi
 scanner_mode, scanner_weight, legacy_weight_scanner, continuation_multiplier,
 require_reversal_only, min_reliability, scanner_debug
 use_kalman_trend, use_cycle_adaptive, math_boost, pattern_min_body_points
-use_risk_based_sizing, bos_choch_lookback, onchain_confidence_min
+use_risk_based_sizing, onchain_confidence_min
 use_diffeq, weight_diffeq, diffeq_confidence_min
 use_quantum, weight_quantum, quantum_confidence_min
 use_technical, weight_technical, technical_confidence_min, technical_min_score
@@ -175,7 +175,6 @@ require_reversal_only, min_reliability, scanner_debug
 use_kalman_trend, use_cycle_adaptive
 tp_mode, auto_switch_tp, max_tp_pct_gold
 use_market_orders, order_mode, pending_atr_buffer, pending_expire_minutes
-bos_choch_lookback
 symbol_db_path (FX5 ค้นหาไฟล์อัตโนมัติอยู่แล้ว)
 ```
 

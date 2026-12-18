@@ -288,6 +288,17 @@ class SmartMoneyEA:
         bull_ob = bull_ob_ser.iloc[-1] if len(bull_ob_ser) > 0 else False
         bear_ob = bear_ob_ser.iloc[-1] if len(bear_ob_ser) > 0 else False
 
+        # [v3.9] requirement flags ต้องตรวจย้อนหลังหลายแท่ง ไม่ใช่เฉพาะแท่งล่าสุด
+        # (BOS/CHOCH/OB/FVG มักเกิดแล้วราคาเดินต่อ ทำให้แท่งล่าสุดเป็น False เกือบตลอด)
+        _lb = max(1, int(self.cfg.get('bos_choch_lookback', 3) or 3))
+        recent_mss = bool(mss.tail(_lb).any()) if len(mss) else False
+        recent_choch = bool(choch.tail(_lb).any()) if len(choch) else False
+        recent_sweep = bool(sweep.tail(_lb).any()) if len(sweep) else False
+        recent_bull_fvg = bool(bull_fvg_ser.tail(_lb).any()) if len(bull_fvg_ser) else False
+        recent_bear_fvg = bool(bear_fvg_ser.tail(_lb).any()) if len(bear_fvg_ser) else False
+        recent_bull_ob = bool(bull_ob_ser.tail(_lb).any()) if len(bull_ob_ser) else False
+        recent_bear_ob = bool(bear_ob_ser.tail(_lb).any()) if len(bear_ob_ser) else False
+
         sw_low_idx = np.where(sl)[0]
         sw_high_idx = np.where(sh)[0]
         last_sw_low = sw_low_idx[-1] if len(sw_low_idx) > 0 else None
@@ -481,13 +492,14 @@ class SmartMoneyEA:
                    (final_signal == -1 and htf_trend != 'bearish'):
                     block_reasons.append(f'HTF bias ({htf_trend})')
             if self.cfg.get('require_bos_or_choch', False):
-                if not (has_mss or has_choch):
+                if not (recent_mss or recent_choch):
                     block_reasons.append('no BOS/CHOCH/MSS')
             if self.cfg.get('require_ob_or_fvg', False):
-                if not (bull_ob or bear_ob or bull_fvg or bear_fvg):
+                if not (recent_bull_ob or recent_bear_ob or
+                        recent_bull_fvg or recent_bear_fvg):
                     block_reasons.append('no OB/FVG')
             if self.cfg.get('require_liquidity_sweep', False):
-                if not has_sweep:
+                if not recent_sweep:
                     block_reasons.append('no liquidity sweep')
             # min_confluence: บังคับเฉพาะเมื่อผู้ใช้ตั้งค่านี้ใน CONFIG โดยตรง
             if 'min_confluence' in self.cfg:

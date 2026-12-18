@@ -110,7 +110,7 @@ CONFIG = {
     "trade_cooldown_sec": 60,            # Minimum time between trades on same symbol
     "min_hold_bars": 2,                  # Minimum bars to hold before closing (unused)
     "signal_fresh_minutes": 2.0,         # Signal freshness
-    "min_confidence": 60,                # [v3.8] Minimum confidence % to open a trade (เดิม 50)
+    "min_confidence": 50,                # [v3.9 MEDIUM] Minimum confidence % (โหมดกลาง)
 
     # =========================================================
     # 5. SESSION FILTER (optional)
@@ -188,8 +188,8 @@ CONFIG = {
     "weight_candle": 4,
     "require_htf_bias": True,
     "require_liquidity_sweep": False,
-    "require_bos_or_choch": True,
-    "require_ob_or_fvg": True,
+    "require_bos_or_choch": False,       # [v3.9 MEDIUM] เดิม True — บล็อกเกือบทุกไม้
+    "require_ob_or_fvg": False,          # [v3.9 MEDIUM] เดิม True — บล็อกเกือบทุกไม้
     "require_candlestick": True,
     "require_volume_spike": False,
     "volume_spike_mult": 1.0,
@@ -199,12 +199,12 @@ CONFIG = {
     # =========================================================
     # 11. WEIGHTED STRATEGY 30 CANDLE (MPN specific)
     # =========================================================
-    "weighted_buy_threshold": 50,        # Min net score to BUY
-    "weighted_sell_threshold": -50,      # Max net score to SELL (more negative = sell)
+    "weighted_buy_threshold": 5,         # [v3.9 MEDIUM] Min net score to BUY (score range ±5..±8)
+    "weighted_sell_threshold": -5,       # [v3.9 MEDIUM] Max net score to SELL
     "enable_dynamic_weights": True,      # Auto-adjust weights based on performance
     "lookback_performance": 50,
     "use_candle_confirmation": True,
-    "candle_min_reliability": "High",
+    "candle_min_reliability": "Moderate",   # [v3.9 MEDIUM] เดิม High
     "candle_weight_high": 4.0,
     "candle_weight_moderate": 2.0,
     "candle_weight_low_moderate": 1.0,
@@ -273,7 +273,7 @@ CONFIG = {
     # 18. ADDITIONAL FLAGS (for future use)
     # =========================================================
     "use_risk_based_sizing": True,       # [v3.9] ใช้ risk-based sizing (ให้ตรงกับ FXCON5)
-    "bos_choch_lookback": 3,             # Lookback for BOS/CHOCH detection
+    "bos_choch_lookback": 5,             # [v3.9 MEDIUM] ตรวจ BOS/CHOCH/OB/FVG ย้อนหลัง 5 แท่ง
     "min_score": 4,                      # Legacy min score (duplicate, kept for compatibility)
 
     # =========================================================
@@ -323,7 +323,7 @@ CONFIG = {
     # =========================================================
     "use_mpn": True,                     # เปิดใช้ MPN.py SmartMoneyEA ใน FX5
     "weight_mpn": 0.30,                  # น้ำหนักสัญญาณ MPN ใน combine
-    "mpn_confidence_min": 60,            # [v3.9] confidence ขั้นต่ำของ MPN signal (ให้ตรงกับ FXCON5)
+    "mpn_confidence_min": 50,            # [v3.9 MEDIUM] confidence ขั้นต่ำของ MPN signal
 }
 
 # ============================================================
