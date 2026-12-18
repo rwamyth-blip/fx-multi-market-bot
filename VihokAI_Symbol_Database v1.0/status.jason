@@ -1,0 +1,12 @@
+{
+  "code": "PTT.BK",
+  "market": "TH",
+  "name": "PTT PCL",
+  "type": "stock",
+  "signal": "BUY",
+  "confidence": 72.5,
+  "price": 34.25,
+  "change_pct": 1.48,
+  "updated_at": "2026-09-21T15:30:00+07:00",
+  "reasoning": "MPN SMC BOS_Bull + DiffEq score 0.42"
+}

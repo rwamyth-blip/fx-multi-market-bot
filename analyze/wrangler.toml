@@ -1,0 +1,36 @@
+name = "vihokai-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# AI binding (สำคัญ — เพิ่มใหม่)
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vihokai-db"
+database_id = "xxxxx"
+
+[[kv_namespaces]]
+binding = "CACHE"
+id = "xxxxx"
+
+[[r2_buckets]]
+binding = "R2"
+bucket_name = "vihokai-files"   # ← ต้องตรงกับที่สร้าง
+
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "xxxxx"
+
+[vars]
+# ... ค่าเดิมของคุณ
+
+# NOTE: ไฟล์นี้เป็น template (มี placeholder "xxxxx") — ยัง deploy ไม่ได้
+# ห้ามเปิด route นี้จนกว่าจะตั้งค่า binding จริงครบ
+# api.vihokai.com/* เป็นของ worker "vihokai-production" แล้ว
+# ถ้าเปิด route ซ้ำ Cloudflare จะ reject ทั้ง deploy
+# [[routes]]
+# pattern = "api.vihokai.com/*"
+# zone_name = "vihokai.com"

@@ -1,0 +1,29 @@
+# ============================================================
+# MPN (MarketPulse Nexus) — Linux requirements
+# ============================================================
+# NOTE: MetaTrader5 is intentionally NOT listed here.
+#       It is a Windows-only package (wraps the MT5 terminal DLL).
+#       On Linux we use mt5_linux_wrapper.py (a stub) instead.
+#       See DEPLOY_LOG.md — real trading needs a Windows VPS.
+# ============================================================
+
+# --- Core data stack ---
+pandas>=2.0,<3.0
+numpy>=1.24,<3.0
+scipy>=1.10,<2.0
+
+# --- Charting (server-side / optional) ---
+matplotlib>=3.7,<4.0
+
+# --- Realtime dashboard transport ---
+websockets>=12.0,<16.0
+
+# --- Quant / signal math ---
+pykalman>=0.9.7
+statsmodels>=0.14,<1.0
+
+# --- Market data fallback (stocks / indices / crypto) ---
+yfinance>=0.2.40
+
+# --- Web serving for the dashboard (replaces `python -m http.server`) ---
+aiohttp>=3.9,<4.0

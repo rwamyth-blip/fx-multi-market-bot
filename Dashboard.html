@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>FX5 Market Intelligence | Execution & Signal Context</title>
+    <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        /* CSS (เหมือนเดิม) */
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #0b0f15; color: #e5e7eb; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; }
+        .container { max-width: 1600px; margin: 0 auto; padding: 10px 16px 24px; }
+        header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #2a2e39; }
+        #chart-title { font-weight: 600; font-size: 16px; background: #1e222d; padding: 4px 12px; border-radius: 20px; letter-spacing: 0.5px; }
+        .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        select, button { background: #1e222d; border: 1px solid #2a2e39; color: #e5e7eb; padding: 5px 12px; font-size: 12px; border-radius: 6px; cursor: pointer; }
+        select:hover, button:hover { background: #2a2e39; border-color: #3a3f4a; }
+        #symbol-select { width: 210px; max-width: 280px; }
+        #symbol-select optgroup { background: #131722; color: #8fb0ff; font-weight: 600; }
+        #symbol-select option { background: #1e222d; color: #e5e7eb; }
+        button.active { background: #2962ff; border-color: #2962ff; color: white; }
+        .status { font-size: 11px; display: flex; align-items: center; gap: 6px; }
+        .status-led { width: 8px; height: 8px; border-radius: 50%; background: #ef5350; display: inline-block; }
+        .status-led.connected { background: #4caf50; box-shadow: 0 0 4px #4caf50; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
+        .kpi-card { background: #131722; border: 1px solid #2a2e39; border-radius: 12px; padding: 8px 12px; }
+        .kpi-label { font-size: 11px; color: #787b86; text-transform: uppercase; }
+        .kpi-value { font-size: 20px; font-weight: 600; margin-top: 4px; color: #e5e7eb; }
+        .kpi-value.positive { color: #26a69a; }
+        .kpi-value.negative { color: #ef5350; }
+        .context-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+        .context-card { min-width: 0; background: #111722; border: 1px solid #2a3442; border-radius: 10px; padding: 13px 14px; }
+        .context-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #8793a5; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+        .context-value { margin-top: 11px; color: #f2f5f8; font-size: 21px; font-weight: 750; line-height: 1.15; overflow-wrap: anywhere; }
+        .context-sub { margin-top: 6px; color: #8591a2; font-size: 11px; line-height: 1.5; min-height: 32px; }
+        .context-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 13px; }
+        .context-pair { min-width: 0; border-top: 1px solid #252e3b; padding-top: 7px; }
+        .context-pair span { display: block; color: #778395; font-size: 9px; text-transform: uppercase; letter-spacing: .08em; }
+        .context-pair b { display: block; margin-top: 3px; color: #d9e1ea; font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .feed-tag { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #394556; border-radius: 999px; padding: 4px 8px; color: #aab5c4; font-size: 9px; font-weight: 700; letter-spacing: .06em; }
+        .feed-tag.live { color: #62d6ab; border-color: rgba(38,166,122,.45); }
+        .feed-tag.stale { color: #ffc56b; border-color: rgba(255,183,77,.45); }
+        .feed-tag.offline { color: #ff7777; border-color: rgba(239,83,80,.45); }
+        .context-card.signal { border-top: 2px solid #4f87ff; }
+        .context-card.risk { border-top: 2px solid #f1b45b; }
+        .context-card.feed { border-top: 2px solid #26a67a; }
+        .context-card.market { border-top: 2px solid #9a83df; }
+        .panel-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px; margin: 12px 0; }
+        .card { background: #131722; border: 1px solid #2a2e39; border-radius: 14px; overflow: hidden; }
+        .card-header { padding: 10px 14px; font-weight: 600; border-bottom: 1px solid #2a2e39; background: #0f131a; font-size: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+        .card-header .badge { background: #2962ff; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 400; }
+        .card-header .status-badge { font-size: 12px; font-weight: 400; padding: 2px 12px; border-radius: 12px; background: #2a2e39; }
+        .score-area { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px; border-bottom: 1px solid #2a2e39; }
+        .score-label { font-size: 13px; color: #b0b3be; }
+        .score-value { font-size: 32px; font-weight: 800; }
+        .layer-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .layer-table th, .layer-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #232732; }
+        .layer-table th { background: #0f131a; font-weight: 600; color: #b0b3be; }
+        .weight-input { width: 60px; background: #1e222d; border: 1px solid #2a2e39; color: #e5e7eb; border-radius: 4px; padding: 4px; text-align: center; }
+        .signal-dir.BUY { color: #26a69a; font-weight: 600; }
+        .signal-dir.SELL { color: #ef5350; font-weight: 600; }
+        .signal-dir.HOLD { color: #787b86; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+        .chart-wrapper { background: #131722; border: 1px solid #2a2e39; border-radius: 14px; overflow: hidden; margin: 12px 0; }
+        #candle-chart { width: 100%; height: 380px; border-bottom: 1px solid #2a2e39; }
+        #rsi-chart { width: 100%; height: 140px; border-bottom: 1px solid #2a2e39; }
+        #macd-chart { width: 100%; height: 140px; }
+        .drawing-toolbar { display: flex; align-items: center; flex-wrap: wrap; background: #131722; border: 1px solid #2a2e39; border-radius: 12px; padding: 4px 6px; margin: 12px 0; min-height: 40px; row-gap: 4px; }
+        .tool-btn { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; color: #787b86; cursor: pointer; border-radius: 8px; }
+        .tool-btn:hover { background: #2a2e39; color: #e5e7eb; }
+        .tool-btn.active { background: #2962ff; color: white; }
+        .tool-sep { width: 1px; height: 24px; background: #2a2e39; margin: 0 4px; }
+        .tf-toolbar { display: flex; flex-wrap: wrap; gap: 4px; margin-left: 8px; padding-left: 8px; border-left: 1px solid #2a2e39; }
+        .tf-btn { background: transparent; border: none; color: #787b86; padding: 4px 10px; font-size: 12px; border-radius: 20px; cursor: pointer; }
+        .tf-btn.active { background: #2962ff; color: white; }
+        .draw-mode-status { font-size: 11px; margin-left: auto; color: #ffb74d; padding: 0 12px; white-space: nowrap; }
+        .harmonic-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .harmonic-table th, .harmonic-table td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #232732; }
+        .harmonic-table th { background: #0f131a; font-weight: 600; color: #b0b3be; }
+        .flag-icon { display: inline-block; width: 16px; text-align: center; font-size: 14px; }
+        .flag-icon.active { color: #ffb74d; }
+        .flag-icon.inactive { color: #3a3f4a; }
+        .harmonic-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+        .harmonic-stat { background: #0f131a; padding: 6px 10px; border-radius: 8px; border: 1px solid #232732; }
+        .harmonic-stat .label { font-size: 10px; color: #787b86; text-transform: uppercase; }
+        .harmonic-stat .value { font-weight: 600; }
+        .no-data { color: #787b86; padding: 12px; text-align: center; }
+        .signal-item { padding: 4px 8px; border-bottom: 1px solid #232732; font-size: 12px; display: flex; gap: 8px; align-items: center; }
+        .signal-time { color: #787b86; font-size: 11px; min-width: 60px; }
+        .signal-dir { font-weight: 600; min-width: 50px; }
+        .profit-positive { color: #26a69a; }
+        .profit-negative { color: #ef5350; }
+        @media (max-width: 1100px) { .context-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 780px) { .panel-grid { grid-template-columns: 1fr; } .kpi-grid { grid-template-columns: repeat(2, 1fr); } .context-grid { grid-template-columns: 1fr 1fr; } .harmonic-summary { grid-template-columns: 1fr; } .tf-toolbar { margin-left: 0; padding-left: 0; border-left: none; } .draw-mode-status { margin-left: 0; padding: 0 4px; } }
+        @media (max-width: 480px) { .context-grid { grid-template-columns: 1fr; } .drawing-toolbar { padding: 6px; } .tf-btn { padding: 4px 8px; } }
+        .vihokai-link { background: #2962ff; color: #fff; text-decoration: none; font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 16px; white-space: nowrap; transition: background .15s; }
+        .vihokai-link:hover { background: #1e4fd6; }
+        @media (max-width: 780px) { .vihokai-link { padding: 5px 10px; font-size: 11px; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div id="chart-title">FX5 · GBPUSD M5</div>
+        <div class="controls">
+            <select id="symbol-select" title="เลือกตลาด / หมวดหมู่หุ้น / สัญลักษณ์"></select>
+            <span class="status"><span id="ws-led" class="status-led"></span> <span id="ws-status">connecting</span> <span id="feed-mode" class="feed-tag">NO FEED</span>
+            <a class="vihokai-link" href="https://www.vihokai.com/th/smartinvest/market-pulse-nexus" target="_blank" rel="noopener">🛰 vihokai.com</a></span>
+        </div>
+    </header>
+
+    <!-- Drawing toolbar -->
+    <div class="drawing-toolbar">
+        <div class="tool-btn" id="btn-screenshot" title="Screenshot">📷</div>
+        <div class="tool-sep"></div>
+        <div class="tool-btn" id="btn-cursor" data-tool="cursor" title="Cursor">🖱️</div>
+        <div class="tool-btn" id="btn-crosshair" data-tool="crosshair" title="Crosshair">🎯</div>
+        <div class="tool-sep"></div>
+        <div class="tool-btn" id="btn-hline" data-tool="hline" title="Horizontal Line">━</div>
+        <div class="tool-btn" id="btn-vline" data-tool="vline" title="Vertical Line">┃</div>
+        <div class="tool-btn" id="btn-trend" data-tool="trend" title="Trend Line">╱</div>
+        <div class="tool-btn" id="btn-channel" data-tool="channel" title="Channel">‖</div>
+        <div class="tool-btn" id="btn-fib" data-tool="fib" title="Fibonacci">📐</div>
+        <div class="tool-sep"></div>
+        <div class="tool-btn" id="btn-text" data-tool="text" title="Text Note">✎</div>
+        <div class="tool-btn" id="btn-shapes" data-tool="shapes" title="Rectangle">▯</div>
+        <div class="tf-toolbar" id="tf-bar">
+            <button class="tf-btn" data-tf="M1">M1</button>
+            <button class="tf-btn" data-tf="M5" class="active">M5</button>
+            <button class="tf-btn" data-tf="M15">M15</button>
+            <button class="tf-btn" data-tf="M30">M30</button>
+            <button class="tf-btn" data-tf="H1">H1</button>
+            <button class="tf-btn" data-tf="H4">H4</button>
+            <button class="tf-btn" data-tf="D1">D1</button>
+            <button class="tf-btn" data-tf="W1">W1</button>
+        </div>
+        <div id="draw-status" class="draw-mode-status"></div>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Balance</div><div class="kpi-value" id="kpi-balance">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">Equity</div><div class="kpi-value" id="kpi-equity">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">Margin</div><div class="kpi-value" id="kpi-margin">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">Free Margin</div><div class="kpi-value" id="kpi-free">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">Floating P/L</div><div class="kpi-value" id="kpi-pl">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">EA signal score · raw</div><div class="kpi-value" id="current-score">—</div></div>
+    </div>
+
+    <!-- Live context: every value is derived from the WebSocket payload or chart feed. -->
+    <section class="context-grid" aria-label="Live market and risk context">
+        <article class="context-card feed">
+            <div class="context-head"><span>Feed integrity</span><span id="feed-age">—</span></div>
+            <div class="context-value" id="feed-state">WAITING</div>
+            <div class="context-sub" id="feed-note">No live state received yet. Account values stay blank until the feed reports them.</div>
+            <div class="context-pairs">
+                <div class="context-pair"><span>Last state</span><b id="last-state-time">—</b></div>
+                <div class="context-pair"><span>Source</span><b>FX5 WebSocket</b></div>
+            </div>
+        </article>
+        <article class="context-card risk">
+            <div class="context-head"><span>Exposure & risk</span><span>ACCOUNT STATE</span></div>
+            <div class="context-value" id="risk-position-count">—</div>
+            <div class="context-sub">Open positions · long/short count from the latest state.</div>
+            <div class="context-pairs">
+                <div class="context-pair"><span>Margin used</span><b id="risk-margin-use">—</b></div>
+                <div class="context-pair"><span>Free margin</span><b id="risk-free-ratio">—</b></div>
+            </div>
+        </article>
+        <article class="context-card signal">
+            <div class="context-head"><span>Signal dossier</span><span id="evidence-count">NO LAYER DATA</span></div>
+            <div class="context-value" id="signal-direction">—</div>
+            <div class="context-sub" id="signal-explanation">No live decision has been reported.</div>
+            <div class="context-pairs">
+                <div class="context-pair"><span>Raw score</span><b id="signal-score">—</b></div>
+                <div class="context-pair"><span>Confidence</span><b id="signal-confidence">Not reported</b></div>
+            </div>
+        </article>
+        <article class="context-card market">
+            <div class="context-head"><span>Market read</span><span id="market-regime">REGIME N/R</span></div>
+            <div class="context-value" id="market-price">—</div>
+            <div class="context-sub" id="market-symbol">Waiting for chart bars.</div>
+            <div class="context-pairs">
+                <div class="context-pair"><span>RSI (14)</span><b id="market-rsi">—</b></div>
+                <div class="context-pair"><span>MACD</span><b id="market-macd">—</b></div>
+            </div>
+        </article>
+    </section>
+
+    <!-- FX5 SYSTEM CONTROL PANEL -->
+    <div class="card" id="fx5-control-card" style="margin-bottom: 12px;">
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <b style="font-size:13px;">⚙️ FX5 System Control</b>
+            <span style="font-size:11px; color:#787b86;">(local:127.0.0.1:9010)</span>
+            <span style="flex:1"></span>
+            <button id="fx5-btn-start" class="tf-btn" style="color:#26a69a; border-color:#26a69a;">▶ เปิดระบบ</button>
+            <button id="fx5-btn-stop" class="tf-btn" style="color:#ef5350; border-color:#ef5350;">■ ปิดระบบ</button>
+            <button id="fx5-btn-restart" class="tf-btn" style="color:#ffb74d; border-color:#ffb74d;">↻ รีสตาร์ท</button>
+        </div>
+        <div id="fx5-comp-status" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:6px; margin-top:10px; font-size:12px;"></div>
+        <div id="fx5-last-action" style="font-size:11px; color:#787b86; margin-top:8px;">—</div>
+    </div>
+
+    <!-- LAYER EVIDENCE PANEL -->
+    <div class="card" style="margin-bottom: 12px;">
+        <div class="card-header"><span>📊 Signal evidence by layer</span><span id="layer-data-note" class="status-badge">Awaiting per-layer feed</span></div>
+        <div style="padding: 12px;">
+            <div class="flex-between" style="margin-bottom: 12px;">
+                <div><strong>Layer</strong></div>
+                <div><strong>Reported direction</strong></div>
+                <div><strong>Weight</strong></div>
+                <div><strong>Reported score</strong></div>
+            </div>
+            <div id="layer-score-table"></div>
+            <div class="flex-between" style="margin-top: 16px; border-top: 1px solid #2a2e39; padding-top: 12px;">
+                <span><strong>Reported bullish total</strong></span>
+                <span id="total-bullish-score">0</span>
+                <span><strong>Reported bearish total</strong></span>
+                <span id="total-bearish-score">0</span>
+                <span><strong>Reported net</strong></span>
+                <span id="net-score">0</span>
+            </div>
+            <div style="margin-top: 10px;">
+                <canvas id="layer-chart" width="400" height="150" style="max-height: 150px; width:100%"></canvas>
+            </div>
+            <div class="flex-between" style="margin-top: 8px;">
+                <span class="signal-dir HOLD">Thresholds are defined by the active FX5 config.</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- HARMONIC3 PRO PANEL -->
+    <div class="card" style="margin-bottom: 12px;">
+        <div class="card-header">
+            <span>🎯 Harmonic3 PRO – Institutional Entry</span>
+            <span class="badge" id="harmonic-status">No Signal</span>
+        </div>
+        <div id="harmonic-content" style="padding: 12px;">
+            <div class="no-data">Waiting for harmonic state from the live feed.</div>
+        </div>
+    </div>
+
+    <!-- Signals & positions -->
+    <div class="panel-grid">
+        <div class="card">
+            <div class="card-header">📡 Signal & Momentum Log</div>
+            <div class="score-area"><span class="score-label">EA signal score · raw</span><span class="score-value" id="score-val">—</span></div>
+            <div class="signals-list" id="signals-list" style="max-height: 240px; overflow-y: auto;">
+                <div class="signal-item">-- waiting for signals --</div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header">📊 Open Positions (Magic filtered)</div>
+            <div style="overflow-x:auto; max-height: 280px;">
+                <table id="positions-table">
+                    <thead><tr><th>Symbol</th><th>Type</th><th>Vol</th><th>Open</th><th>Current</th><th>Profit</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="chart-wrapper">
+        <!-- Candle Chart -->
+        <div style="background: #0f131a; padding: 4px 12px; font-size: 12px; display: flex; justify-content: space-between; border-bottom: 1px solid #2a2e39;">
+            <span>📈 Candle Chart</span>
+            <span id="candle-status">-</span>
+        </div>
+        <div id="candle-chart"></div>
+
+        <!-- RSI Chart with Status -->
+        <div style="background: #0f131a; padding: 4px 12px; font-size: 12px; display: flex; justify-content: space-between; border-bottom: 1px solid #2a2e39;">
+            <span>📊 RSI (14) – Channel 30/50/70</span>
+            <span id="rsi-status" style="font-weight: 600;">-</span>
+        </div>
+        <div id="rsi-chart"></div>
+
+        <!-- MACD Chart with Status -->
+        <div style="background: #0f131a; padding: 4px 12px; font-size: 12px; display: flex; justify-content: space-between; border-bottom: 1px solid #2a2e39;">
+            <span>📊 MACD (12,26,9) – Signal Line & Histogram</span>
+            <span id="macd-status" style="font-weight: 600;">-</span>
+        </div>
+        <div id="macd-chart"></div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+    // ========== GLOBALS ==========
+    let candleChart, rsiChart, macdChart;
+    let candleSeries, rsiSeries, macdLineSeries, macdSignalSeries, macdHistSeries;
+    let currentSymbol = 'GBPUSD';
+    let currentTF = 'M5';
+    let ws = null;
+    // symbol -> { market, marketLabel, category } (มาจาก config.symbol_groups)
+    let symbolMeta = {};
+
+    // Layer scoring
+    let layerWeights = {
+        "BOS Bullish": 5, "BOS Bearish": 5,
+        "CHOCH Bullish": 5, "CHOCH Bearish": 5,
+        "Sweep Bullish": 4, "Sweep Bearish": 4,
+        "Bullish OB": 3, "Bearish OB": 3,
+        "Bullish FVG": 3, "Bearish FVG": 3,
+        "Trend Bullish": 2, "Trend Bearish": 2,
+        "Bullish Engulfing": 2, "Bearish Engulfing": 2
+    };
+    let layerDirections = {
+        "BOS": null, "CHOCH": null, "Sweep": null, "OB": null, "FVG": null, "Trend": null, "Engulfing": null
+    };
+    let layerChart = null;
+
+    // Chart data
+    let lastOhlcv = null, lastMacdLine = null, lastMacdSignal = null, lastChartTimes = null;
+    let allSignalsList = [];
+    let activeTool = null, drawPoints = [], tempLineSeries = null;
+    let harmonicDataCache = {};
+
+    // ---- Harmonic drawing variables ----
+    let harmonicSeriesList = [];
+    let harmonicMarkers = [];
+    let macdMarkers = [];
+    let lastHarmonicPoints = null;
+    let transportConnected = false;
+    let lastStateAt = null;
+    let latestState = null;
+    let layerEvidence = [];
+    const seenSignalKeys = new Map();
+
+    function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+    }
+
+    function setFeedState(mode, note) {
+        const tag = document.getElementById('feed-mode');
+        const state = document.getElementById('feed-state');
+        if (!tag || !state) return;
+        tag.className = 'feed-tag ' + mode.toLowerCase();
+        tag.textContent = mode;
+        state.textContent = mode;
+        document.getElementById('feed-note').textContent = note;
+    }
+
+    function updateFeedFreshness() {
+        const ageEl = document.getElementById('feed-age');
+        if (!lastStateAt) {
+            setFeedState(transportConnected ? 'CONNECTED' : 'OFFLINE', transportConnected
+                ? 'Transport is connected; waiting for an account state payload.'
+                : 'No state payload received. Account and signal fields are intentionally blank.');
+            if (ageEl) ageEl.textContent = 'NO STATE';
+            return;
+        }
+        const age = Math.max(0, Math.floor((Date.now() - lastStateAt) / 1000));
+        if (ageEl) ageEl.textContent = age + 's';
+        if (!transportConnected || age > 60) {
+            setFeedState('STALE', 'Last real state is ' + age + 's old; values below are retained from that payload.');
+        } else if (age > 15) {
+            setFeedState('DELAYED', 'State feed is delayed (' + age + 's).');
+        } else {
+            setFeedState('LIVE', 'Account and position data received from the FX5 state feed.');
+        }
+    }
+
+    function normalizeLayerEvidence(state) {
+        const raw = state && (state.signal_layers || state.layer_scores || state.layers);
+        if (Array.isArray(raw)) {
+            return raw.filter(Boolean).map((item, index) => {
+                const score = Number(item.score ?? item.points);
+                const direction = String(item.direction || item.signal || (Number.isFinite(score) ? (score > 0 ? 'BUY' : score < 0 ? 'SELL' : 'HOLD') : 'HOLD')).toUpperCase();
+                return { name: item.name || item.layer || ('Layer ' + (index + 1)), direction, weight: item.weight, score: item.score ?? item.points };
+            });
+        }
+        if (raw && typeof raw === 'object') {
+            return Object.entries(raw).map(([name, value]) => {
+                const item = value && typeof value === 'object' ? value : { score: value };
+                const score = Number(item.score ?? item.points);
+                const direction = String(item.direction || item.signal || (Number.isFinite(score) ? (score > 0 ? 'BUY' : score < 0 ? 'SELL' : 'HOLD') : 'HOLD')).toUpperCase();
+                return { name: item.name || item.layer || name, direction, weight: item.weight, score: item.score ?? item.points };
+            });
+        }
+        return [];
+    }
+
+    // ---- RSI / MACD status ----
+    let lastRsiValue = null;
+    let lastMacdCrossover = null; // 'BUY', 'SELL', null
+
+    // ========== HARMONIC UI UPDATE ==========
+    function renderHarmonic(symbol, data) {
+        const container = document.getElementById('harmonic-content');
+        const statusBadge = document.getElementById('harmonic-status');
+        if (!container) return;
+
+        if (!data || !data.signal || data.signal === 0) {
+            container.innerHTML = `<div class="no-data">No Harmonic pattern detected for ${symbol}</div>`;
+            statusBadge.textContent = 'No Signal';
+            statusBadge.style.background = '#3a3f4a';
+            clearHarmonicDrawing();
+            return;
+        }
+
+        const signalText = data.signal === 1 ? 'BUY' : (data.signal === -1 ? 'SELL' : 'HOLD');
+        statusBadge.textContent = signalText;
+        statusBadge.style.background = signalText === 'BUY' ? '#26a69a' : (signalText === 'SELL' ? '#ef5350' : '#787b86');
+
+        const flags = data.entry_flags || {};
+        const flagLabels = {
+            aggressive: 'AGG', pinbar: 'PIN', choch: 'CHOCH', ob: 'OB',
+            fvg: 'FVG', breaker: 'BRK', liquidity: 'LIQ', mtf: 'MTF'
+        };
+        let flagsHtml = Object.keys(flagLabels).map(key => {
+            const active = flags[key] === true;
+            return `<span class="flag-icon ${active ? 'active' : 'inactive'}" title="${flagLabels[key]}">${active ? '✅' : '⬜'}</span>`;
+        }).join(' ');
+
+        const summaryHtml = `
+            <div class="harmonic-summary">
+                <div class="harmonic-stat"><span class="label">Pattern</span><div class="value">${data.pattern_name || 'Unknown'}</div></div>
+                <div class="harmonic-stat"><span class="label">Score</span><div class="value">${(data.pattern_score || 0).toFixed(1)}</div></div>
+                <div class="harmonic-stat"><span class="label">Confidence</span><div class="value">${(data.confidence || 0).toFixed(0)}%</div></div>
+                <div class="harmonic-stat"><span class="label">Entry Count</span><div class="value">${data.entry_count || 0}</div></div>
+                <div class="harmonic-stat"><span class="label">PRZ High</span><div class="value">${(data.prz_high || 0).toFixed(5)}</div></div>
+                <div class="harmonic-stat"><span class="label">PRZ Low</span><div class="value">${(data.prz_low || 0).toFixed(5)}</div></div>
+                <div class="harmonic-stat"><span class="label">D Level</span><div class="value">${(data.D_level || 0).toFixed(5)}</div></div>
+                <div class="harmonic-stat"><span class="label">R_AB / R_BC</span><div class="value">${(data.r_ab || 0).toFixed(2)} / ${(data.r_bc || 0).toFixed(2)}</div></div>
+            </div>
+            <div style="margin-top: 8px;">
+                <div style="font-size: 11px; color: #b0b3be;">Entry Flags: ${flagsHtml}</div>
+                ${data.stop_loss && data.take_profit ? `<div style="font-size: 11px; color: #b0b3be;">SL: ${data.stop_loss.toFixed(5)} &nbsp; TP: ${data.take_profit.toFixed(5)}</div>` : ''}
+            </div>
+        `;
+        container.innerHTML = summaryHtml;
+
+        drawHarmonicPattern(data);
+    }
+
+    // ========== วาด Harmonic Pattern ==========
+    function drawHarmonicPattern(data) {
+        clearHarmonicDrawing();
+
+        if (!candleChart || !candleSeries || !data || !data.points || data.points.length < 5) {
+            updateCandleMarkers();
+            return;
+        }
+
+        const points = data.points;
+        const labels = ['X', 'A', 'B', 'C', 'D'];
+        const pointMap = {};
+        let allValid = true;
+        labels.forEach(label => {
+            const p = points.find(pt => pt.label === label);
+            if (p) pointMap[label] = p;
+            else allValid = false;
+        });
+        if (!allValid) {
+            updateCandleMarkers();
+            return;
+        }
+
+        const lineData = labels.map(label => ({
+            time: Math.floor(new Date(pointMap[label].time).getTime() / 1000),
+            value: pointMap[label].price
+        }));
+        const lineSeries = candleChart.addLineSeries({
+            color: '#fbbf24',
+            lineWidth: 2,
+            lineStyle: LightweightCharts.LineStyle.Solid,
+            priceLineVisible: false,
+            lastValueVisible: false,
+            crosshairMarkerVisible: false
+        });
+        lineSeries.setData(lineData);
+        harmonicSeriesList.push(lineSeries);
+
+        const przHigh = data.prz_high;
+        const przLow = data.prz_low;
+        if (przHigh && przLow && przHigh > 0) {
+            const startTime = lineData[0].time;
+            const endTime = lineData[lineData.length-1].time + 60;
+            const highLine = candleChart.addLineSeries({
+                color: '#a78bfa',
+                lineWidth: 1,
+                lineStyle: LightweightCharts.LineStyle.Dashed,
+                priceLineVisible: false,
+                lastValueVisible: false,
+                crosshairMarkerVisible: false
+            });
+            highLine.setData([{time: startTime, value: przHigh}, {time: endTime, value: przHigh}]);
+            harmonicSeriesList.push(highLine);
+            const lowLine = candleChart.addLineSeries({
+                color: '#a78bfa',
+                lineWidth: 1,
+                lineStyle: LightweightCharts.LineStyle.Dashed,
+                priceLineVisible: false,
+                lastValueVisible: false,
+                crosshairMarkerVisible: false
+            });
+            lowLine.setData([{time: startTime, value: przLow}, {time: endTime, value: przLow}]);
+            harmonicSeriesList.push(lowLine);
+        }
+
+        const dLevel = data.D_level;
+        if (dLevel && dLevel > 0) {
+            const startTime = lineData[0].time;
+            const endTime = lineData[lineData.length-1].time + 60;
+            const dLine = candleChart.addLineSeries({
+                color: '#fb923c',
+                lineWidth: 1,
+                lineStyle: LightweightCharts.LineStyle.Dotted,
+                priceLineVisible: false,
+                lastValueVisible: false,
+                crosshairMarkerVisible: false
+            });
+            dLine.setData([{time: startTime, value: dLevel}, {time: endTime, value: dLevel}]);
+            harmonicSeriesList.push(dLine);
+        }
+
+        harmonicMarkers = labels.map(label => {
+            const p = pointMap[label];
+            const timeSec = Math.floor(new Date(p.time).getTime() / 1000);
+            const isD = (label === 'D');
+            return {
+                time: timeSec,
+                position: 'inBar',
+                color: isD ? '#fb923c' : '#fbbf24',
+                shape: 'circle',
+                text: label,
+                size: 2
+            };
+        });
+
+        updateCandleMarkers();
+        lastHarmonicPoints = points;
+    }
+
+    function clearHarmonicDrawing() {
+        harmonicSeriesList.forEach(s => {
+            try { candleChart.removeSeries(s); } catch(e) {}
+        });
+        harmonicSeriesList = [];
+        harmonicMarkers = [];
+        lastHarmonicPoints = null;
+        updateCandleMarkers();
+    }
+
+    function updateCandleMarkers() {
+        if (!candleSeries) return;
+        const allMarkers = [...macdMarkers, ...harmonicMarkers];
+        allMarkers.sort((a, b) => a.time - b.time);
+        candleSeries.setMarkers(allMarkers);
+    }
+
+    // ========== RSI / MACD Status Update ==========
+    function updateRsiStatus(rsiValues, times) {
+        if (!rsiValues || rsiValues.length === 0) {
+            document.getElementById('rsi-status').textContent = '-';
+            return;
+        }
+        const lastRsi = rsiValues[rsiValues.length - 1];
+        lastRsiValue = lastRsi;
+        document.getElementById('market-rsi').textContent = Number.isFinite(Number(lastRsi)) ? Number(lastRsi).toFixed(1) : '—';
+        let statusText = `RSI: ${lastRsi.toFixed(1)}`;
+        let color = '#e5e7eb';
+        if (lastRsi > 70) { statusText += ' 🔴 Overbought'; color = '#ef5350'; }
+        else if (lastRsi < 30) { statusText += ' 🟢 Oversold'; color = '#26a69a'; }
+        else { statusText += ' ⚪ Neutral'; color = '#e5e7eb'; }
+        const el = document.getElementById('rsi-status');
+        el.textContent = statusText;
+        el.style.color = color;
+    }
+
+    function updateMacdStatus(macdLine, macdSignal, times) {
+        if (!macdLine || macdLine.length < 2) {
+            document.getElementById('macd-status').textContent = '-';
+            return;
+        }
+        const lastLine = macdLine[macdLine.length - 1];
+        const lastSig = macdSignal[macdSignal.length - 1];
+        const prevLine = macdLine[macdLine.length - 2];
+        const prevSig = macdSignal[macdSignal.length - 2];
+        let statusText = 'MACD: ';
+        let color = '#e5e7eb';
+        if (prevLine <= prevSig && lastLine > lastSig) {
+            statusText += '🟢 Bullish Cross (Buy)';
+            color = '#26a69a';
+            lastMacdCrossover = 'BUY';
+        } else if (prevLine >= prevSig && lastLine < lastSig) {
+            statusText += '🔴 Bearish Cross (Sell)';
+            color = '#ef5350';
+            lastMacdCrossover = 'SELL';
+        } else {
+            statusText += '⚪ Neutral';
+            color = '#e5e7eb';
+            lastMacdCrossover = null;
+        }
+        statusText += ` (Line: ${lastLine.toFixed(4)}, Signal: ${lastSig.toFixed(4)})`;
+        document.getElementById('market-macd').textContent = Number.isFinite(lastLine) && Number.isFinite(lastSig)
+            ? (lastLine > lastSig ? 'Line above signal' : lastLine < lastSig ? 'Line below signal' : 'Lines equal')
+            : '—';
+        const el = document.getElementById('macd-status');
+        el.textContent = statusText;
+        el.style.color = color;
+    }
+
+    // ========== EXISTING FUNCTIONS ==========
+    function renderLayerScoring() {
+        const container = document.getElementById('layer-score-table');
+        if (!container) return;
+        const count = document.getElementById('evidence-count');
+        const note = document.getElementById('layer-data-note');
+        if (!layerEvidence.length) {
+            container.innerHTML = '<div class="no-data">Layer breakdown is not reported by the current EA feed. No confluence is inferred from the aggregate direction.</div>';
+            if (count) count.textContent = 'NO LAYER DATA';
+            if (note) note.textContent = 'Awaiting per-layer feed';
+            ['total-bullish-score', 'total-bearish-score', 'net-score'].forEach(id => { document.getElementById(id).textContent = '—'; });
+            if (layerChart) { layerChart.destroy(); layerChart = null; }
+            return;
+        }
+
+        if (count) count.textContent = layerEvidence.length + ' LAYERS REPORTED';
+        if (note) note.textContent = 'Scores as received · no inferred votes';
+        const rows = layerEvidence.map(item => {
+            const direction = String(item.direction || 'HOLD').toUpperCase();
+            const directionClass = direction.includes('BUY') ? 'BUY' : direction.includes('SELL') ? 'SELL' : 'HOLD';
+            const rawScore = item.score;
+            const score = Number.isFinite(Number(rawScore)) ? Number(rawScore) : null;
+            return `<tr><td>${escapeHtml(item.name)}</td><td class="signal-dir ${directionClass}">${escapeHtml(direction)}</td><td>${item.weight == null ? '—' : escapeHtml(item.weight)}</td><td>${score == null ? '—' : score.toFixed(2)}</td></tr>`;
+        }).join('');
+        container.innerHTML = `<table class="layer-table"><thead><tr><th>Layer</th><th>Direction</th><th>Weight</th><th>Score</th></tr></thead><tbody>${rows}</tbody></table>`;
+
+        const scores = layerEvidence.map(item => Number(item.score)).filter(Number.isFinite);
+        if (scores.length !== layerEvidence.length) {
+            ['total-bullish-score', 'total-bearish-score', 'net-score'].forEach(id => { document.getElementById(id).textContent = '—'; });
+            if (layerChart) { layerChart.destroy(); layerChart = null; }
+            return;
+        }
+        const totalBull = scores.filter(score => score > 0).reduce((sum, score) => sum + score, 0);
+        const totalBear = scores.filter(score => score < 0).reduce((sum, score) => sum + Math.abs(score), 0);
+        const net = scores.reduce((sum, score) => sum + score, 0);
+        document.getElementById('total-bullish-score').textContent = totalBull.toFixed(2);
+        document.getElementById('total-bearish-score').textContent = totalBear.toFixed(2);
+        document.getElementById('net-score').textContent = net.toFixed(2);
+        document.getElementById('net-score').style.color = net > 0 ? '#26a69a' : (net < 0 ? '#ef5350' : '#e5e7eb');
+
+        const canvas = document.getElementById('layer-chart');
+        if (!window.Chart || !canvas) return;
+        if (layerChart) layerChart.destroy();
+        layerChart = new Chart(canvas.getContext('2d'), {
+            type: 'bar',
+            data: { labels: ['Reported buy score', 'Reported sell score', 'Reported net'], datasets: [{ label: 'Points', data: [totalBull, totalBear, net], backgroundColor: ['#26a69a', '#ef5350', '#ffb74d'], borderRadius: 6 }] },
+            options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'top', labels: { color: '#e5e7eb' } } }, scales: { y: { beginAtZero: true, grid: { color: '#2a2e39' }, ticks: { color: '#e5e7eb' } }, x: { ticks: { color: '#e5e7eb' } } } }
+        });
+    }
+
+    function updateLayerDirectionsFromState(state) {
+        layerEvidence = normalizeLayerEvidence(state);
+        renderLayerScoring();
+    }
+
+    // ---- Charts ----
+    function initCharts() {
+        const gridStyle = { vertLines: { color: '#262b36', style: LightweightCharts.LineStyle.Dotted }, horzLines: { color: '#262b36', style: LightweightCharts.LineStyle.Dotted } };
+        candleChart = LightweightCharts.createChart(document.getElementById('candle-chart'), {
+            layout: { background: { type: 'solid', color: '#131722' }, textColor: '#d1d4dc' },
+            grid: gridStyle, width: document.getElementById('candle-chart').clientWidth, height: 380,
+            rightPriceScale: { borderColor: '#2a2e39' }, timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false },
+            crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+        });
+        candleSeries = candleChart.addCandlestickSeries({ upColor: '#26a69a', downColor: '#ef5350', borderUpColor: '#26a69a', borderDownColor: '#ef5350', wickUpColor: '#26a69a', wickDownColor: '#ef5350', priceLineVisible: true, priceLineColor: '#ffb74d' });
+        rsiChart = LightweightCharts.createChart(document.getElementById('rsi-chart'), {
+            layout: { background: { type: 'solid', color: '#131722' }, textColor: '#d1d4dc' }, grid: gridStyle,
+            width: document.getElementById('rsi-chart').clientWidth, height: 140, rightPriceScale: { borderColor: '#2a2e39' }, timeScale: { borderColor: '#2a2e39', visible: false }
+        });
+        rsiSeries = rsiChart.addLineSeries({ color: '#9c27b0', lineWidth: 2, priceLineVisible: false });
+        [70,30,50].forEach(l => rsiSeries.createPriceLine({ price: l, color: '#5a5e6e', lineWidth:1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: l.toString() }));
+        macdChart = LightweightCharts.createChart(document.getElementById('macd-chart'), {
+            layout: { background: { type: 'solid', color: '#131722' }, textColor: '#d1d4dc' }, grid: gridStyle,
+            width: document.getElementById('macd-chart').clientWidth, height: 140, rightPriceScale: { borderColor: '#2a2e39' }, timeScale: { borderColor: '#2a2e39', visible: false }
+        });
+        macdLineSeries = macdChart.addLineSeries({ color: '#2962ff', lineWidth: 2, priceLineVisible: false });
+        macdSignalSeries = macdChart.addLineSeries({ color: '#ff9800', lineWidth: 2, priceLineVisible: false });
+        macdHistSeries = macdChart.addHistogramSeries({ color: '#ef5350', lineWidth: 1, priceFormat:{type:'price',precision:6}, priceLineVisible: false });
+        [macdLineSeries, macdSignalSeries, macdHistSeries].forEach(s => s.createPriceLine({ price:0, color:'#5a5e6e', lineWidth:1, lineStyle:LightweightCharts.LineStyle.Dotted, axisLabelVisible:true, title:'0' }));
+        const sync = (source, targets) => source.timeScale().subscribeVisibleLogicalRangeChange(range => { if(range) targets.forEach(t => t.timeScale().setVisibleLogicalRange(range)); });
+        sync(candleChart, [rsiChart, macdChart]);
+        sync(rsiChart, [candleChart, macdChart]);
+        sync(macdChart, [candleChart, rsiChart]);
+        candleChart.subscribeClick((param) => { if (!activeTool || activeTool === 'cursor') return; const time = param.time, price = param.point?.price; if (time !== undefined && price !== undefined) handleDrawingTool(activeTool, { x: time, y: price }); });
+    }
+
+    function detectMacdCrossovers(times, macdLine, macdSignal) {
+        if (!times || !macdLine || !macdSignal || times.length !== macdLine.length) return [];
+        const markers = [];
+        for (let i = 1; i < times.length; i++) {
+            const prevLine = macdLine[i-1], currLine = macdLine[i], prevSig = macdSignal[i-1], currSig = macdSignal[i];
+            if (prevLine <= prevSig && currLine > currSig) markers.push({ time: times[i], position: 'belowBar', color: '#26a69a', shape: 'arrowUp', text: 'MACD Buy' });
+            else if (prevLine >= prevSig && currLine < currSig) markers.push({ time: times[i], position: 'aboveBar', color: '#ef5350', shape: 'arrowDown', text: 'MACD Sell' });
+        }
+        return markers;
+    }
+
+    function generateRsiSignals(times, rsiValues) {
+        const signals = [];
+        for (let i = 1; i < times.length; i++) {
+            const rsi = rsiValues[i];
+            if (rsi < 30 && rsiValues[i-1] >= 30) signals.push({ time: times[i], type: 'RSI', direction: 'BUY', desc: `RSI Oversold (${rsi.toFixed(1)})` });
+            else if (rsi > 70 && rsiValues[i-1] <= 70) signals.push({ time: times[i], type: 'RSI', direction: 'SELL', desc: `RSI Overbought (${rsi.toFixed(1)})` });
+        }
+        return signals;
+    }
+
+    function formatSignalItem(sig) {
+        let prefix = '';
+        if (sig.type === 'RSI') prefix = '[RSI] ';
+        else if (sig.type === 'MACD') prefix = '[MACD] ';
+        else if (sig.type === 'AI') prefix = '[AI] ';
+        const dir = String(sig.direction || 'HOLD').toUpperCase();
+        const cls = dir.includes('BUY') ? 'BUY' : dir.includes('SELL') ? 'SELL' : 'HOLD';
+        return `<div class="signal-item"><span class="signal-time">${escapeHtml(sig.time || '')}</span><span class="signal-dir ${cls}">${escapeHtml(dir)}</span><span>${escapeHtml(prefix + (sig.desc || ''))}</span></div>`;
+    }
+
+    function addSignal(signal) {
+        if (!signal.time) signal.time = new Date().toLocaleTimeString();
+        const key = String(signal.id || signal.ticket || [signal.type, signal.direction, signal.desc, signal.symbol].join('|'));
+        const now = Date.now();
+        const lastSeen = seenSignalKeys.get(key);
+        if (lastSeen && now - lastSeen < 60000) return;
+        seenSignalKeys.set(key, now);
+        if (seenSignalKeys.size > 300) seenSignalKeys.delete(seenSignalKeys.keys().next().value);
+        allSignalsList.push(signal);
+        if (allSignalsList.length > 50) allSignalsList.shift();
+        const container = document.getElementById('signals-list');
+        if(container) container.innerHTML = allSignalsList.slice(-15).reverse().map(s => formatSignalItem(s)).join('');
+    }
+
+    function updateCandleChart(times, ohlcv) {
+        lastOhlcv = ohlcv;
+        const data = times.map((t,i) => ({ time: t, open: ohlcv[i][0], high: ohlcv[i][1], low: ohlcv[i][2], close: ohlcv[i][3] }));
+        candleSeries.setData(data);
+        updateCandleMarkers();
+        updateMarketContext();
+    }
+
+    function updateMarketContext() {
+        const latest = lastOhlcv && lastOhlcv.length ? lastOhlcv[lastOhlcv.length - 1] : null;
+        const close = latest && Number(latest[3]);
+        document.getElementById('market-price').textContent = Number.isFinite(close) ? close.toFixed(5) : '—';
+        document.getElementById('market-symbol').textContent = latest
+            ? currentSymbol + ' · ' + currentTF + ' · last received bar'
+            : 'Waiting for chart bars.';
+        const regime = latestState && (latestState.regime || latestState.market_regime || (latestState.market_context && latestState.market_context.regime));
+        document.getElementById('market-regime').textContent = regime ? String(regime).replace(/_/g, ' ').toUpperCase() : 'REGIME N/R';
+    }
+
+    function updateRsiChart(times, rsiValues) {
+        if(!rsiValues) return;
+        const data = times.map((t,i) => ({ time: t, value: rsiValues[i] })).filter(d=>d.value!=null);
+        rsiSeries.setData(data);
+        if (times && rsiValues) {
+            const rsiSignals = generateRsiSignals(times, rsiValues);
+            rsiSignals.forEach(s => addSignal(s));
+            updateRsiStatus(rsiValues, times);
+        }
+    }
+
+    function updateMacdChart(times, macdLine, macdSignal, macdHist) {
+        if(!macdLine) return;
+        const lineData = times.map((t,i) => ({ time: t, value: macdLine[i] })).filter(d=>d.value!=null);
+        const signalData = lineData.map((d,i) => ({ time: d.time, value: macdSignal[i] }));
+        const histData = lineData.map((d,i) => ({ time: d.time, value: macdHist[i], color: macdHist[i]>=0?'#26a69a':'#ef5350' }));
+        macdLineSeries.setData(lineData);
+        macdSignalSeries.setData(signalData);
+        macdHistSeries.setData(histData);
+        lastMacdLine = macdLine;
+        lastMacdSignal = macdSignal;
+        lastChartTimes = times;
+
+        macdMarkers = detectMacdCrossovers(times, macdLine, macdSignal);
+        updateCandleMarkers();
+
+        const macdSignals = [];
+        for (let i=1;i<times.length;i++) {
+            if (macdLine[i-1] <= macdSignal[i-1] && macdLine[i] > macdSignal[i]) macdSignals.push({ time: times[i], type: 'MACD', direction: 'BUY', desc: 'Golden Cross' });
+            else if (macdLine[i-1] >= macdSignal[i-1] && macdLine[i] < macdSignal[i]) macdSignals.push({ time: times[i], type: 'MACD', direction: 'SELL', desc: 'Death Cross' });
+        }
+        macdSignals.forEach(s => addSignal(s));
+
+        // Update MACD status
+        if (macdLine && macdSignal) {
+            updateMacdStatus(macdLine, macdSignal, times);
+        }
+    }
+
+    function populateSymbols(symbols, groups) {
+        const sel = document.getElementById('symbol-select');
+        sel.innerHTML = '';
+        symbolMeta = {};
+        const makeOption = (s) => {
+            const opt = document.createElement('option');
+            opt.value = s;
+            opt.textContent = s;
+            return opt;
+        };
+        if (Array.isArray(groups) && groups.length) {
+            // จัดกลุ่มตามตลาด -> หมวดหมู่หุ้น (optgroup = "ตลาด · หมวด")
+            groups.forEach(group => {
+                (group.categories || []).forEach(cat => {
+                    const og = document.createElement('optgroup');
+                    const marketLabel = group.label || group.market || 'Symbols';
+                    const catLabel = cat.label || cat.id || '';
+                    og.label = catLabel ? `${marketLabel} · ${catLabel}` : marketLabel;
+                    (cat.symbols || []).forEach(s => {
+                        og.appendChild(makeOption(s));
+                        symbolMeta[s] = {
+                            market: group.market || '',
+                            marketLabel,
+                            category: catLabel,
+                        };
+                    });
+                    if (og.children.length) sel.appendChild(og);
+                });
+            });
+        } else {
+            (symbols || ['GBPUSD','EURUSD','USDJPY','AUDUSD','XAUUSD']).forEach(s => {
+                sel.appendChild(makeOption(s));
+            });
+        }
+        // ถ้า symbol เดิมไม่อยู่ในลิสต์ใหม่ ให้เลือกตัวแรกแทน
+        if (!symbolMeta[currentSymbol] && !Array.from(sel.options).some(o => o.value === currentSymbol)) {
+            const first = sel.options.length ? sel.options[0].value : currentSymbol;
+            currentSymbol = first;
+        }
+        if (Array.from(sel.options).some(o => o.value === currentSymbol)) sel.value = currentSymbol;
+    }
+
+    function updateTitle() {
+        const meta = symbolMeta[currentSymbol];
+        const context = meta ? `${meta.marketLabel} · ${meta.category} · ` : '';
+        document.getElementById('chart-title').textContent = `FX5 · ${context}${currentSymbol} ${currentTF}`;
+        const marketSymbol = document.getElementById('market-symbol');
+        if (marketSymbol && !lastOhlcv) marketSymbol.textContent = `Waiting for ${currentSymbol} ${currentTF} bars.`;
+        document.querySelectorAll('.tf-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tf === currentTF));
+    }
+
+    function subscribe() {
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action:"subscribe", symbol:currentSymbol, timeframe:currentTF}));
+    }
+
+    // ========== MAIN UPDATE FROM STATE ==========
+    function updateFromState(state) {
+        if (!state || typeof state !== 'object') return;
+        latestState = state;
+        lastStateAt = Date.now();
+        document.getElementById('last-state-time').textContent = new Date(lastStateAt).toLocaleTimeString();
+        updateFeedFreshness();
+
+        const acc = state.account || {};
+        const accountValue = key => {
+            const n = Number(acc[key]);
+            return acc[key] != null && Number.isFinite(n) ? n : null;
+        };
+        const formatAccount = key => {
+            const n = accountValue(key);
+            return n == null ? '—' : n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        };
+        document.getElementById('kpi-balance').textContent = formatAccount('balance');
+        document.getElementById('kpi-equity').textContent = formatAccount('equity');
+        document.getElementById('kpi-margin').textContent = formatAccount('margin');
+        document.getElementById('kpi-free').textContent = formatAccount('free_margin');
+        const pl = accountValue('profit');
+        const plEl = document.getElementById('kpi-pl');
+        plEl.textContent = pl == null ? '—' : pl.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        plEl.className = 'kpi-value ' + (pl == null ? '' : pl >= 0 ? 'positive' : 'negative');
+        const score = Number(state.current_score);
+        const scoreEl = document.getElementById('current-score');
+        scoreEl.textContent = state.current_score == null || !Number.isFinite(score) ? '—' : score.toFixed(2);
+        scoreEl.className = 'kpi-value ' + (!Number.isFinite(score) ? '' : score > 0 ? 'positive' : score < 0 ? 'negative' : '');
+        document.getElementById('score-val').textContent = state.current_score == null || !Number.isFinite(score) ? '—' : score.toFixed(2);
+
+        const signals = Array.isArray(state.last_signals) ? state.last_signals : [];
+        signals.slice(0, 5).forEach(sig => {
+            if (typeof sig === 'string') {
+                const match = sig.match(/\b(BUY|SELL|HOLD)\b/i);
+                addSignal({ type: 'AI', direction: match ? match[1].toUpperCase() : 'HOLD', desc: sig });
+            } else if (sig && typeof sig === 'object') {
+                addSignal({ type: sig.type || 'AI', direction: sig.direction || sig.signal || 'HOLD', desc: sig.desc || sig.reason || sig.signal || '', time: sig.time || sig.timestamp, id: sig.id || sig.ticket });
+            }
+        });
+
+        const latestSignal = signals[0];
+        const reportedDirection = state.final_decision || state.signal_direction || (latestSignal && typeof latestSignal === 'object' ? (latestSignal.direction || latestSignal.signal) : null);
+        const direction = String(reportedDirection || '').toUpperCase();
+        const directionEl = document.getElementById('signal-direction');
+        directionEl.textContent = direction || 'NOT REPORTED';
+        directionEl.style.color = direction.includes('BUY') ? '#62d6ab' : direction.includes('SELL') ? '#ff7777' : '#f2f5f8';
+        document.getElementById('signal-explanation').textContent = direction
+            ? 'Direction is reported by the EA. It is not a probability or a performance estimate.'
+            : 'No explicit decision in the current payload; the raw score is not used to guess direction.';
+        const confidence = state.signal_confidence ?? state.confidence ?? (latestSignal && typeof latestSignal === 'object' ? (latestSignal.confidence ?? latestSignal.ai_conf) : null);
+        document.getElementById('signal-confidence').textContent = confidence == null || !Number.isFinite(Number(confidence)) ? 'Not reported' : `${Number(confidence).toFixed(1)}%`;
+        document.getElementById('signal-score').textContent = state.current_score == null || !Number.isFinite(score) ? '—' : score.toFixed(2);
+
+        const positions = Array.isArray(state.positions) ? state.positions : null;
+        const longCount = positions ? positions.filter(p => /^(BUY|LONG)$/i.test(String(p.type || ''))).length : 0;
+        const shortCount = positions ? positions.filter(p => /^(SELL|SHORT)$/i.test(String(p.type || ''))).length : 0;
+        document.getElementById('risk-position-count').textContent = positions ? `${positions.length} · ${longCount}L / ${shortCount}S` : '—';
+        const equity = accountValue('equity');
+        const margin = accountValue('margin');
+        const free = accountValue('free_margin');
+        document.getElementById('risk-margin-use').textContent = equity > 0 && margin != null ? `${(margin / equity * 100).toFixed(1)}% of equity` : '—';
+        document.getElementById('risk-free-ratio').textContent = equity > 0 && free != null ? `${(free / equity * 100).toFixed(1)}% of equity` : '—';
+
+        const tbody = document.querySelector('#positions-table tbody');
+        tbody.innerHTML = '';
+        if (positions === null) {
+            tbody.innerHTML = '<tr><td colspan="6" class="no-data">Position snapshot not reported by feed.</td></tr>';
+        } else if (positions.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="no-data">No open positions in latest state.</td></tr>';
+        }
+        (positions || []).forEach(p => {
+            const tr = document.createElement('tr');
+            const profit = Number(p.profit);
+            const cell = value => value == null || !Number.isFinite(Number(value)) ? '—' : Number(value).toFixed(5);
+            tr.innerHTML = `<td>${escapeHtml(p.symbol || '')}</td><td>${escapeHtml(p.type || '')}</td><td>${escapeHtml(p.volume == null ? '—' : p.volume)}</td><td>${cell(p.price_open)}</td><td>${cell(p.price_current)}</td><td class="${Number.isFinite(profit) ? profit >= 0 ? 'profit-positive' : 'profit-negative' : ''}">${Number.isFinite(profit) ? profit.toFixed(2) : '—'}<\/td>`;
+            tbody.appendChild(tr);
+        });
+
+        updateLayerDirectionsFromState(state);
+
+        if (state.harmonic_signals) {
+            harmonicDataCache = state.harmonic_signals;
+            const harmonicData = harmonicDataCache[currentSymbol];
+            renderHarmonic(currentSymbol, harmonicData);
+        } else {
+            renderHarmonic(currentSymbol, null);
+        }
+    }
+
+    // ========== DRAWING TOOLS ==========
+    function handleDrawingTool(tool, point) { clearDrawMode(); }
+    function startPreviewLine(start) {}
+    function clearDrawMode() {
+        if (tempLineSeries) candleChart.removeSeries(tempLineSeries);
+        tempLineSeries=null;
+        drawPoints=[];
+        if(activeTool) document.querySelector(`[data-tool="${activeTool}"]`)?.classList.remove('active');
+        activeTool=null;
+        document.getElementById('draw-status').innerText = '';
+        candleChart.applyOptions({ crosshair: { mode: LightweightCharts.CrosshairMode.Normal } });
+    }
+    function setDrawMode(tool) {
+        clearDrawMode();
+        activeTool=tool;
+        document.getElementById('draw-status').innerText = `✏️ Drawing: ${tool.toUpperCase()}`;
+        const btn = document.querySelector(`[data-tool="${tool}"]`);
+        if(btn) btn.classList.add('active');
+        if(tool==='crosshair') {
+            candleChart.applyOptions({ crosshair:{ mode:LightweightCharts.CrosshairMode.Magnet } });
+            setTimeout(()=>clearDrawMode(),100);
+        }
+    }
+
+    // ========== WEBSOCKET ==========
+    // Port ตาม origin — local install ใช้ 9106 (Docker MPN ใช้ 9006 ไม่ชนกัน)
+    let wsAltPort = null; // fallback 9106 เมื่อ 9006 ไม่ตอบสนอง
+    function getWsDataUrl() {
+        const p = location.port;
+        // FX5 System Launcher (FX5_EA magic 654321): HTTP 9105 → WS 9106
+        if (p === '9105' || p === '9106' || p === '9182') return 'ws://127.0.0.1:9106';
+        // BlueSigma / MPN launcher (MPN_EA magic 123456): HTTP 9115 → WS 9116
+        if (p === '9115' || p === '9116' || p === '9192') return 'ws://127.0.0.1:9116';
+        if (wsAltPort) return `ws://127.0.0.1:${wsAltPort}`;
+        return 'ws://127.0.0.1:9006';
+    }
+    function connectWebSocket() {
+        try {
+            document.getElementById('ws-status').innerText = 'connecting';
+            ws = new WebSocket(getWsDataUrl());
+            ws.onopen = () => {
+                transportConnected = true;
+                document.getElementById('ws-led').classList.add('connected');
+                document.getElementById('ws-status').innerText = 'connected';
+                updateFeedFreshness();
+                subscribe();
+            };
+            ws.onmessage = (ev) => {
+                try {
+                    const msg = JSON.parse(ev.data);
+                    if (msg.type === 'config') {
+                        if (msg.symbols || msg.symbol_groups) populateSymbols(msg.symbols, msg.symbol_groups);
+                        updateTitle();
+                    } else if (msg.type === 'chart') {
+                        const d = msg.data;
+                        if (d.symbol) currentSymbol = d.symbol;
+                        if (d.timeframe) currentTF = d.timeframe;
+                        updateTitle();
+                        const times = d.times.map(t => typeof t === 'number' ? (t>1e12?Math.floor(t/1000):t) : Math.floor(new Date(t).getTime()/1000));
+                        if (d.ohlcv) updateCandleChart(times, d.ohlcv);
+                        if (d.rsi) updateRsiChart(times, d.rsi);
+                        if (d.macd_line && d.macd_signal && d.macd_hist) updateMacdChart(times, d.macd_line, d.macd_signal, d.macd_hist);
+                    } else if (msg.type === 'state') {
+                        updateFromState(msg.data);
+                    }
+                } catch(e) { console.warn(e); }
+            };
+            ws.onclose = () => {
+                transportConnected = false;
+                document.getElementById('ws-led').classList.remove('connected');
+                // fallback: ถ้า 9006 ไม่ตอบสนอง (legacy local install) ลอง 9106 รอบถัดไป
+                if (!wsAltPort && getWsDataUrl() === 'ws://127.0.0.1:9006') {
+                    wsAltPort = 9106;
+                    document.getElementById('ws-status').innerText = 'trying 9106…';
+                } else {
+                    document.getElementById('ws-status').innerText = 'offline';
+                }
+                updateFeedFreshness();
+                setTimeout(connectWebSocket,3000);
+            };
+            ws.onerror = () => ws.close();
+        } catch(e) {
+            setTimeout(connectWebSocket,3000);
+        }
+    }
+
+    // ========== UI BINDING ==========
+    function bindUI() {
+        document.getElementById('symbol-select').addEventListener('change', e => {
+            currentSymbol = e.target.value;
+            updateTitle();
+            subscribe();
+            if (harmonicDataCache[currentSymbol]) {
+                renderHarmonic(currentSymbol, harmonicDataCache[currentSymbol]);
+            } else {
+                renderHarmonic(currentSymbol, null);
+            }
+        });
+        document.querySelectorAll('.tf-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentTF = btn.dataset.tf;
+                updateTitle();
+                subscribe();
+            });
+        });
+        document.getElementById('btn-cursor').addEventListener('click', clearDrawMode);
+        document.getElementById('btn-crosshair').addEventListener('click', () => setDrawMode('crosshair'));
+        document.getElementById('btn-hline').addEventListener('click', () => setDrawMode('hline'));
+        document.getElementById('btn-vline').addEventListener('click', () => setDrawMode('vline'));
+        document.getElementById('btn-trend').addEventListener('click', () => setDrawMode('trend'));
+        document.getElementById('btn-channel').addEventListener('click', () => setDrawMode('channel'));
+        document.getElementById('btn-fib').addEventListener('click', () => setDrawMode('fib'));
+        document.getElementById('btn-text').addEventListener('click', () => setDrawMode('text'));
+        document.getElementById('btn-shapes').addEventListener('click', () => setDrawMode('shapes'));
+        document.getElementById('btn-screenshot').addEventListener('click', () => alert('Screenshot can be captured manually'));
+        window.addEventListener('resize', () => {
+            [[candleChart, 'candle-chart'], [rsiChart, 'rsi-chart'], [macdChart, 'macd-chart']].forEach(([chart, id]) => {
+                const host = document.getElementById(id);
+                if (chart && host) chart.applyOptions({ width: host.clientWidth });
+            });
+        });
+    }
+
+    // ========== FX5 CONTROL PANEL ==========
+    const FX5_CTRL = 'http://127.0.0.1:9010';
+    const FX5_NAMES = { dashboard:'Dashboard Server (WS)', ea:'FX5 EA (Trading)', ai_hub:'AI Hub', diagnostic:'Diagnostic', scanner:'Scanner', local_ai:'Local AI' };
+    let fx5Busy = false;
+
+    async function fx5Fetch(path, opts) {
+        const r = await fetch(FX5_CTRL + path, Object.assign({ method:'POST' }, opts||{}));
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    }
+
+    async function fx5Refresh() {
+        try {
+            const d = await fetch(FX5_CTRL + '/status', { cache:'no-store' }).then(r => r.json());
+            const el = document.getElementById('fx5-comp-status');
+            if (!el) return;
+            let h = '';
+            for (const [k, v] of Object.entries(d.components||{})) {
+                h += `<span><span class="status-led ${v.up?'connected':''}"></span> ${FX5_NAMES[k]||k}: <b style="color:${v.up?'#26a69a':'#787b86'}">${v.up?'ON':'OFF'}</b></span>`;
+            }
+            if (d.mt5) h += `<span><span class="status-led ${d.mt5.running?'connected':''}"></span> MT5: <b style="color:${d.mt5.running?'#26a69a':'#ef5350'}">${d.mt5.running?'ON':'OFF'}</b></span>`;
+            el.innerHTML = h;
+            const la = d.last_action;
+            const laEl = document.getElementById('fx5-last-action');
+            if (laEl) laEl.textContent = la && la.action ? `last: ${la.at} ${la.action} → ${la.ok?'ok':'FAIL'} · ${la.detail||''}` : '—';
+        } catch(e) {
+            const el = document.getElementById('fx5-comp-status');
+            if (el) el.innerHTML = '<span style="color:#ef5350;">⚠ Control server ไม่ตอบสนอง (127.0.0.1:9010) — เริ่มระบบผ่าน Launcher.bat</span>';
+        }
+    }
+
+    async function fx5Act(path, body) {
+        if (fx5Busy) return;
+        fx5Busy = true;
+        const laEl = document.getElementById('fx5-last-action');
+        try {
+            const d = await fx5Fetch(path, body ? { headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) } : undefined);
+            if (laEl) laEl.textContent = `${new Date().toLocaleTimeString()} ${path} → ${d.ok?'ok':'FAIL'} · ${d.detail||''}`;
+        } catch(e) {
+            if (laEl) laEl.textContent = `${path} error: ${e.message}`;
+        }
+        fx5Busy = false;
+        setTimeout(fx5Refresh, 1500);
+        setTimeout(fx5Refresh, 5000);
+    }
+
+    function initFx5Control() {
+        const bind = (id, path, body) => { const b = document.getElementById(id); if (b) b.onclick = () => fx5Act(path, body); };
+        bind('fx5-btn-start', '/start');
+        bind('fx5-btn-stop', '/stop');
+        bind('fx5-btn-restart', '/restart');
+        // คลิกชื่อ component เพื่อ toggle start/stop
+        const st = document.getElementById('fx5-comp-status');
+        if (st) st.onclick = (ev) => {
+            const span = ev.target.closest('span');
+            if (!span) return;
+            const key = Object.keys(FX5_NAMES).find(k => span.textContent.includes(FX5_NAMES[k]));
+            if (!key) return;
+            fetch(FX5_CTRL + '/status').then(r=>r.json()).then(d => {
+                const up = (d.components||{})[key] && d.components[key].up;
+                fx5Act(up ? '/stop-component' : '/start-component', { name:key });
+            });
+        };
+        fx5Refresh();
+        setInterval(fx5Refresh, 5000);
+    }
+
+    // ========== INIT ==========
+    window.addEventListener('DOMContentLoaded', () => {
+        initCharts();
+        bindUI();
+        setFeedState('CONNECTING', 'Connecting to the FX5 WebSocket. No demo account or market data is generated.');
+        connectWebSocket();
+        initFx5Control();
+        updateTitle();
+        renderLayerScoring();
+        updateFeedFreshness();
+        setInterval(updateFeedFreshness, 1000);
+    });
+</script>
+</body>
+</html>

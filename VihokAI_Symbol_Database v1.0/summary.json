@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "updated": "2026-09-21",
+  "total_symbols": 285,
+  "markets": {
+    "TH": {"name": "Thailand", "name_th": "ประเทศไทย", "count": 37, "currency": "THB"},
+    "US": {"name": "United States", "count": 31, "currency": "USD"},
+    "JP": {"name": "Japan", "count": 25, "currency": "JPY"},
+    ...
+  }
+}

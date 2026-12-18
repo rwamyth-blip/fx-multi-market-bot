@@ -1,0 +1,16 @@
+@"
+# Core
+pandas>=2.0.0
+numpy>=1.24.0
+MetaTrader5>=5.0.45
+requests>=2.31.0
+
+# AI Server
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+pydantic>=2.0.0
+
+# Optional (มีอยู่แล้วในโปรเจกต์)
+# python-dotenv
+# pyarmor
+"@ | Out-File -Encoding utf8 requirements.txt

@@ -1,0 +1,35 @@
+# Secrets and local credentials
+.env
+.env.*
+!.env.example
+ai.env
+mt5.env
+mt5_config.json
+mt5_config - ps.json
+.dev.vars
+
+# Credentials / backups
+*.bak
+*.bak-*
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime state and generated data
+bot_states/
+DATA/
+.ai_cache/
+logs/
+*.log
+state/
+
+# OS / IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,18 @@
+# Windows requirements for FX Multi-Market Bot v1.0
+# MetaTrader5 is Windows-only and is required for live trading.
+MetaTrader5
+pandas>=2.0,<3.0
+numpy>=1.24,<3.0
+scipy>=1.10,<2.0
+matplotlib>=3.7,<4.0
+mplfinance
+websockets>=12.0,<16.0
+pykalman>=0.9.7
+statsmodels>=0.14,<1.0
+yfinance>=0.2.40
+ccxt
+coinmetrics-api-client
+requests
+fastapi
+uvicorn
+aiohttp>=3.9,<4.0
