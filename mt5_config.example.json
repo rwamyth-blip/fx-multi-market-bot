@@ -1,6 +1,7 @@
 {
-    "path": "C:\\Program Files\\MetaTrader 5 IC Markets Global\\terminal64.exe",
-    "login": 0,
-    "server": "ICMarketsSC-Demo",
-    "password": "PUT_YOUR_PASSWORD_HERE"
+    "_note": "EXAMPLE ONLY - replace login/password/server with the customer's own demo account. The real mt5_config.json is gitignored.",
+    "path": "C:\\Program Files\\MetaTrader 5\\terminal64.exe",
+    "login": 12345678,
+    "server": "YourBroker-Demo",
+    "password": "Demo@1234"
 }

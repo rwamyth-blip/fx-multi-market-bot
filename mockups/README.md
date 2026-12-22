@@ -15,4 +15,9 @@ This is a **static UI mockup** only:
   - connection test and status
   - terminal / IPC / account checks
 
-Use it as a visual reference for a future dashboard settings page.
+The default source in the page is **`mt5_config.json`** (local login). The real
+file is gitignored. The repository ships [`../mt5_config.example.json`](../mt5_config.example.json)
+with the same example credentials shown in the page.
+
+Use it as a visual reference / local-login UI mockup for a future dashboard
+settings page.
