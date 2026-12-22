@@ -176,6 +176,7 @@ FX Multi‑Market Bot – Version 1.0/
 ├─ MANUAL_MPN_CONFIG.md           # MPN_CONFIG manual (Thai)
 ├─ CONFIG_AUDIT_REPORT.md         # Config vs EA audit report
 ├─ mcp/                           # Read-only MT5 MCP server, tool schema and Skill Agent config
+├─ mockups/                       # Static UI mockups (MT5 Connection / Credentials)
 ├─ analyze/                       # AI hub / worker / AI server sources
 ├─ Debugdiff/                     # Differential-equation research stack
 ├─ Quantum/                       # Quantum helper modules
