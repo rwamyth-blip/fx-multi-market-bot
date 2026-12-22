@@ -1,0 +1,3 @@
+# MCP server dependencies (Windows + MT5 terminal)
+mcp>=2.0
+MetaTrader5

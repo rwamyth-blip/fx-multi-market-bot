@@ -175,6 +175,7 @@ FX Multi‑Market Bot – Version 1.0/
 ├─ MANUAL_FXCON5.md               # FXCON5 manual (Thai)
 ├─ MANUAL_MPN_CONFIG.md           # MPN_CONFIG manual (Thai)
 ├─ CONFIG_AUDIT_REPORT.md         # Config vs EA audit report
+├─ mcp/                           # Read-only MT5 MCP server, tool schema and Skill Agent config
 ├─ analyze/                       # AI hub / worker / AI server sources
 ├─ Debugdiff/                     # Differential-equation research stack
 ├─ Quantum/                       # Quantum helper modules
@@ -195,6 +196,24 @@ Key points from the audit:
 - Legacy candlestick/SMC scoring keys in `MPN_CONFIG.py` are **not consumed by MPN_EA**; they remain for FX5 compatibility.
 - `use_risk_based_sizing` is informational in the current EA code; both EAs size positions by risk.
 - `max_positions_total` and `max_positions_per_symbol` are not read directly by the current EAs; the effective controls are `max_positions`, `pyramid`, and `max_positions_same_direction`.
+
+---
+
+## MCP / Skill Agent (Read-only MT5)
+
+The `mcp/` folder contains a read-only MetaTrader 5 MCP server for an AI Skill Agent:
+
+- `mcp/mt5_server.py` — MCP tools for health, symbols, quotes, OHLCV, account, positions, orders, deal history, ticks and Market Depth.
+- `mcp/tool_schema.json` — machine-readable tool schema.
+- `mcp/skills/fx-multi-market-mt5/SKILL.md` — Skill Agent instructions.
+- `mcp/README.md` — setup, Windows/MT5 connection, and MCP client registration.
+
+The server does not expose `order_send`, `order_modify` or `order_close`. Start MT5 and log in first, then run:
+
+```powershell
+pip install -r mcp/requirements.txt
+python mcp/mt5_server.py
+```
 
 ---
 

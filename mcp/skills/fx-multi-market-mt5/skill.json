@@ -1,0 +1,19 @@
+{
+  "name": "fx-multi-market-mt5",
+  "description": "Read-only MetaTrader 5 data analyst for FX Multi-Market Bot.",
+  "mcpServer": "fx-multi-market-mt5",
+  "mode": "read_only",
+  "tools": [
+    "mt5_health",
+    "mt5_symbol_search",
+    "mt5_symbol_info",
+    "mt5_quote",
+    "mt5_rates",
+    "mt5_account_snapshot",
+    "mt5_positions",
+    "mt5_orders",
+    "mt5_history_deals",
+    "mt5_ticks",
+    "mt5_market_book"
+  ]
+}

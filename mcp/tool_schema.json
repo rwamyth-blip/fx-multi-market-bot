@@ -1,0 +1,132 @@
+{
+  "server": "fx-multi-market-mt5",
+  "description": "Read-only MetaTrader 5 data tools for FX Multi-Market Bot. No trading actions are exposed.",
+  "transport": "stdio",
+  "tools": [
+    {
+      "name": "mt5_health",
+      "description": "Check MT5 connection, terminal build, trading permissions and last error.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
+    },
+    {
+      "name": "mt5_symbol_search",
+      "description": "Search broker symbols by code or description.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "description": "Code or description fragment; empty lists the first symbols."},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20}
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mt5_symbol_info",
+      "description": "Get contract, spread, volume, margin and swap metadata for one symbol.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"symbol": {"type": "string"}},
+        "required": ["symbol"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mt5_quote",
+      "description": "Get latest bid/ask/last quote for up to 20 symbols.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "symbols": {
+            "type": "array",
+            "items": {"type": "string"},
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": ["symbols"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mt5_rates",
+      "description": "Get OHLCV bars for a symbol and timeframe.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "symbol": {"type": "string"},
+          "timeframe": {
+            "type": "string",
+            "enum": ["M1", "M5", "M15", "M30", "H1", "H4", "D1", "W1", "MN1"],
+            "default": "M15"
+          },
+          "count": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 200},
+          "closed_only": {"type": "boolean", "default": true}
+        },
+        "required": ["symbol"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mt5_account_snapshot",
+      "description": "Get read-only balance, equity, margin, free margin, leverage and permissions.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false}
+    },
+    {
+      "name": "mt5_positions",
+      "description": "List open positions, optionally filtered by symbol.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"symbol": {"type": "string"}},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mt5_orders",
+      "description": "List pending orders, optionally filtered by symbol.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"symbol": {"type": "string"}},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mt5_history_deals",
+      "description": "List closed deals in an ISO-8601 date range (max 90 days / 500 rows).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from_iso": {"type": "string"},
+          "to_iso": {"type": "string"},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 100}
+        },
+        "required": ["from_iso", "to_iso"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mt5_ticks",
+      "description": "Get tick data for one symbol; capped at 5000 ticks and 7 days.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "symbol": {"type": "string"},
+          "from_iso": {"type": "string"},
+          "to_iso": {"type": "string"},
+          "count": {"type": "integer", "minimum": 1, "maximum": 5000, "default": 100}
+        },
+        "required": ["symbol", "from_iso"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mt5_market_book",
+      "description": "Snapshot Market Depth (top 100 bids/asks) for one symbol.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"symbol": {"type": "string"}},
+        "required": ["symbol"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}
