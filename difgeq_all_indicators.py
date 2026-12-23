@@ -393,3 +393,55 @@ class QuantumAllIndicators:
         else:
             signal = result.apply(lambda x: 1 if x > 0 else (-1 if x < 0 else 0))
             return signal.fillna(0).astype(int)
+
+    # ------------------------------------------------------------
+    # EA integration helpers (MPN_EA.py / FX5_EA.PY / FX5.py)
+    # ------------------------------------------------------------
+    # Indicator codes that produce a directional -1/0/1 signal and are safe to
+    # blend into the EA external-signal aggregator.
+    EA_SIGNAL_CODES = [
+        '.RSI', '.STO', '.MACD', '.MACDH', '.MOM', '.WILLR', '.TRIX',
+        '.BB_PERCENT_B', '.CCI', '.MFI', '.OBV', '.AO', '.PPO', '.D_MACD',
+    ]
+
+    def get_all_signals(self, df: pd.DataFrame, codes=None) -> Dict[str, int]:
+        """Return the latest -1/0/1 signal for each requested indicator code."""
+        out = {}
+        for code in (codes or self.EA_SIGNAL_CODES):
+            try:
+                series = self.get_indicator(df, code, as_signal=True)
+                out[code] = int(series.iloc[-1]) if len(series) else 0
+            except Exception:
+                out[code] = 0
+        return out
+
+    def compute_weighted_score(self, df: pd.DataFrame, codes=None) -> Dict:
+        """EA-compatible aggregate of the directional indicators.
+
+        Returns the same keys the EA external-signal aggregator reads
+        (``signal`` / ``decision`` / ``confidence``) plus the per-code details.
+        """
+        sigs = self.get_all_signals(df, codes)
+        vals = list(sigs.values())
+        score = float(np.mean(vals)) if vals else 0.0
+        if score > 0.25:
+            decision = 'BUY'
+        elif score < -0.25:
+            decision = 'SELL'
+        else:
+            decision = 'HOLD'
+        confidence = min(100.0, abs(score) * 100.0)
+        return {
+            'signal': 1 if decision == 'BUY' else (-1 if decision == 'SELL' else 0),
+            'decision': decision,
+            'confidence': confidence,
+            'total_score': score,
+            'signals': sigs,
+            'num_signals': len(vals),
+            'bullish': sum(1 for v in vals if v > 0),
+            'bearish': sum(1 for v in vals if v < 0),
+        }
+
+    def get_ea_signal(self, df: pd.DataFrame, codes=None) -> Dict:
+        """Alias of :meth:`compute_weighted_score` for the EAs."""
+        return self.compute_weighted_score(df, codes=codes)

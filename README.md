@@ -27,6 +27,29 @@ Both engines can run at the same time because they use separate magic numbers, p
 
 ---
 
+## DiffEq / difgeq integration with the EAs
+
+- **`diffeq-forex-stack/`** — validated 32-signal PDE/SDE research stack
+  (regime router, quality filter, scorer, null calibration, paper backtest).
+  See [diffeq-forex-stack/README.md](diffeq-forex-stack/README.md) for install,
+  CLI usage and the EA bridge.
+- **`diffEq_forex.py`** — `DiffEqForexEngine`, used by both EAs through
+  `compute_weighted_score(df)` (and the `get_ea_signal(df)` alias). It returns
+  `{'signal', 'decision', 'confidence', 'total_score', ...}`.
+- **`difgeq_all_indicators.py`** — `QuantumAllIndicators` now exposes
+  `get_all_signals()`, `compute_weighted_score()` and `get_ea_signal()`. Both
+  EAs add it as an external confirmation source when `use_diffeq_indicators` is
+  `True` (default) and `use_external_signals` is enabled.
+- **`ea_diffeq_bridge.py`** — root-level shim exposing the stack pipeline
+  (`EABridge`, `get_ea_signal`, `get_ea_indicator_signal`) to the EAs.
+
+```python
+from ea_diffeq_bridge import EABridge
+result = EABridge().decide(df_m1)   # {'signal','decision','confidence',...}
+```
+
+---
+
 ## Features
 
 - Multi-market symbol registry: Forex, Gold/Commodities, Crypto, Thai/US/JP/HK/EU/India stocks and indices
@@ -176,6 +199,10 @@ FX Multi‑Market Bot – Version 1.0/
 ├─ MPN_EA.py                      # MPN trading engine
 ├─ MPN.py                         # SmartMoneyEA / SMC engine
 ├─ MPN_CONFIG.py                  # MPN configuration
+├─ diffEq_forex.py                # DiffEqForexEngine (32 PDE/SDE signals)
+├─ difgeq_all_indicators.py       # QuantumAllIndicators (classical indicators)
+├─ ea_diffeq_bridge.py            # stack -> EA signal bridge
+├─ diffeq-forex-stack/            # validated DiffEq research stack (see its README)
 ├─ YfinanceImport.py              # Stock watchlists (TH/US)
 ├─ dashboard_server_v5.py         # WebSocket dashboard server
 ├─ Dashboard.html                 # Dashboard UI

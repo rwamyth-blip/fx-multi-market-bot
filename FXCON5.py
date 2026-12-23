@@ -643,6 +643,7 @@ CONFIG = {
     "use_diffeq": True,
     "weight_diffeq": 0.40,
     "diffeq_confidence_min": 25,
+    "use_diffeq_indicators": True,       # difgeq_all_indicators -> external signal
     
     # Quantum Engine
     "use_quantum": True,

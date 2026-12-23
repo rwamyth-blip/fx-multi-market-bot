@@ -880,14 +880,16 @@ class DiffEqForexEngine:
         """
         try:
             if df is None or len(df) < 10:
-                return {"total_score": 0.0, "confidence": 0, "decision": "HOLD", "signals": {}}
+                return {"signal": 0, "total_score": 0.0, "confidence": 0,
+                        "decision": "HOLD", "signals": {}}
             df_clean = df.copy()
             if 'close' in df_clean.columns:
                 df_clean['close'] = df_clean['close'].ffill().bfill().fillna(0)
             all_signals = self.get_all_signals(df_clean)
         except Exception as e:
             print(f"⚠️ DiffEq compute error: {e}")
-            return {"total_score": 0.0, "confidence": 0, "decision": "HOLD", "signals": {}}
+            return {"signal": 0, "total_score": 0.0, "confidence": 0,
+                    "decision": "HOLD", "signals": {}}
         total_score, total_weight = 0.0, 0.0
         details = {}
         for name, (signal, conf) in all_signals.items():
@@ -904,13 +906,19 @@ class DiffEqForexEngine:
             confidence = min(100, max(0, avg_conf * consensus * 100))
         else:
             confidence = 0
+        decision = "BUY" if normalized_score > 0.25 else "SELL" if normalized_score < -0.25 else "HOLD"
         return {
+            "signal": 1 if decision == "BUY" else (-1 if decision == "SELL" else 0),
             "total_score": float(normalized_score),
             "confidence": float(confidence),
-            "decision": "BUY" if normalized_score > 0.25 else "SELL" if normalized_score < -0.25 else "HOLD",
+            "decision": decision,
             "signals": details,
             "num_signals": len(details)
         }
+
+    def get_ea_signal(self, df: pd.DataFrame) -> Dict:
+        """EA-facing alias: {'signal','decision','confidence','total_score',...}."""
+        return self.compute_weighted_score(df)
 
     def update_weights(self, new_weights: Dict):
         """Update signal weights."""

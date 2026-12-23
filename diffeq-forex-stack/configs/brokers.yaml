@@ -1,0 +1,3 @@
+mt5: {enabled: false}
+oanda: {enabled: false, environment: practice}
+ccxt: {enabled: false}

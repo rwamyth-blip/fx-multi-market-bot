@@ -178,6 +178,14 @@ except ImportError as e:
     print(f"⚠️ DiffEqForexEngine not available: {e}")
 
 try:
+    from difgeq_all_indicators import QuantumAllIndicators as DiffEqAllIndicators
+    _DIFFEQ_IND_AVAILABLE = True
+    print("✅ difgeq_all_indicators (QuantumAllIndicators) loaded")
+except Exception as e:
+    _DIFFEQ_IND_AVAILABLE = False
+    print(f"⚠️ difgeq_all_indicators not available: {e}")
+
+try:
     from OnchainMT5Indicators import OnChainEnhancer
     _ONCHAIN_AVAILABLE = True
     print("✅ OnChainEnhancer loaded")
@@ -256,10 +264,10 @@ def write_state(score, last_signals, positions, account):
 # ------------------------------------------------------------
 def get_external_signal(df, tech_analyzer=None, quantum_engine=None,
                         diffeq_engine=None, onchain_enhancer=None,
-                        harmonic_engine=None):
+                        harmonic_engine=None, diffeq_ind_engine=None):
     """
     Aggregates signals from TechnicalAnalyzer, QuantumForexEngine, DiffEqForexEngine,
-    OnChainEnhancer, and Harmonic3PRO.
+    difgeq_all_indicators (QuantumAllIndicators), OnChainEnhancer, and Harmonic3PRO.
     Returns dict with 'signal' (-1,0,1) and 'confidence' (0-100).
     """
     signals = []
@@ -297,6 +305,18 @@ def get_external_signal(df, tech_analyzer=None, quantum_engine=None,
         except Exception as e:
             if CONFIG.get('debug'):
                 print(f"   DiffEqForexEngine error: {e}")
+
+    if diffeq_ind_engine is not None:
+        try:
+            res = diffeq_ind_engine.compute_weighted_score(df)
+            sig = int(res.get('signal', 0))
+            conf = float(res.get('confidence', 0))
+            if sig != 0:
+                signals.append(sig)
+                confs.append(conf)
+        except Exception as e:
+            if CONFIG.get('debug'):
+                print(f"   difgeq_all_indicators error: {e}")
 
     if onchain_enhancer is not None:
         try:
@@ -900,6 +920,7 @@ def main():
     tech_analyzer = None
     quantum_engine = None
     diffeq_engine = None
+    diffeq_ind_engine = None
     onchain_enhancer = None
     harmonic_engine = None
     use_external = CONFIG.get('use_external_signals', True)
@@ -921,6 +942,13 @@ def main():
                 print("✅ DiffEqForexEngine ready")
             except Exception as e:
                 print(f"⚠️ DiffEqForexEngine init error: {e}")
+
+        if _DIFFEQ_IND_AVAILABLE and CONFIG.get('use_diffeq_indicators', True):
+            try:
+                diffeq_ind_engine = DiffEqAllIndicators()
+                print("✅ difgeq_all_indicators ready")
+            except Exception as e:
+                print(f"⚠️ difgeq_all_indicators init error: {e}")
 
         if _ONCHAIN_AVAILABLE:
             try:
@@ -954,6 +982,7 @@ def main():
         print(f"  - TechnicalAnalyzer: {'Yes' if _TECH_AVAILABLE else 'No'}")
         print(f"  - QuantumForexEngine: {'Yes' if quantum_engine is not None else 'No'}")
         print(f"  - DiffEqForexEngine: {'Yes' if diffeq_engine is not None else 'No'}")
+        print(f"  - difgeq_all_indicators: {'Yes' if diffeq_ind_engine is not None else 'No'}")
         print(f"  - OnChainEnhancer: {'Yes' if onchain_enhancer is not None else 'No'}")
         print(f"  - Harmonic3PRO: {'Yes' if harmonic_engine is not None else 'No'}")
     print("Heartbeat every 60 seconds.\n")
@@ -1018,7 +1047,7 @@ def main():
                 ext_confidence = 0
                 ext_decision = "HOLD"
 
-                if use_external and (_TECH_AVAILABLE or quantum_engine is not None or diffeq_engine is not None or onchain_enhancer is not None or harmonic_engine is not None):
+                if use_external and (_TECH_AVAILABLE or quantum_engine is not None or diffeq_engine is not None or diffeq_ind_engine is not None or onchain_enhancer is not None or harmonic_engine is not None):
                     try:
                         # Instantiate TechnicalAnalyzer per symbol (requires DataFrame)
                         local_tech = None
@@ -1032,7 +1061,7 @@ def main():
                         # For Harmonic3PRO, we can use the same instance (stateless)
                         ext_result = get_external_signal(df_m1, local_tech, quantum_engine,
                                                          diffeq_engine, onchain_enhancer,
-                                                         harmonic_engine)
+                                                         harmonic_engine, diffeq_ind_engine)
                         ext_signal = ext_result['signal']
                         ext_confidence = ext_result['confidence']
                         ext_decision = "BUY" if ext_signal == 1 else ("SELL" if ext_signal == -1 else "HOLD")

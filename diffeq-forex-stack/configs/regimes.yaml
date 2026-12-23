@@ -1,0 +1,5 @@
+trend: {enabled: [logistic_growth, lorenz_chaos, delay_differential, black_scholes_pde, geometric_brownian_motion, heat_equation]}
+mean_reversion: {enabled: [ornstein_uhlenbeck, cox_ingersoll_ross, mass_spring, van_der_pol, merton_jump_diffusion]}
+volatile: {enabled: [heston, heston_pde, stochastic_volatility_jump, fokker_planck, merton_jump_diffusion]}
+chaos: {enabled: [lorenz_chaos, kuramoto_sivashinsky, cahn_hilliard, kuramoto_network]}
+unknown: {enabled: []}

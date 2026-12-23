@@ -1,0 +1,4 @@
+buy_threshold: 0.25
+sell_threshold: -0.25
+min_sharpe: 0.0
+risk_per_trade: 0.01
