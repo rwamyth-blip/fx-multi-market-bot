@@ -1,13 +1,63 @@
 """
-candlestick_scanner_improved.py
+candlestick_scanner5.py
 - รองรับ point parameter (ลด false positive ในช่วง ranging)
 - เพิ่มฟังก์ชัน score_pattern และ scan_with_score
 - ปรับปรุงเงื่อนไข Doji, Engulfing, Hammer ให้แม่นยำขึ้น
 - ตรวจจับ Candlestick Patterns ครบถ้วนตามตำรา Japanese Candlestick Charting
+- [v2] เชื่อมกับ fx-candlestick-system-v1 (fx_candlestick package) แบบสองทาง:
+    * scan_candlestick_patterns() รวม pattern จาก v1 (42 classical + sequence)
+      เข้ากับชุด pattern เดิม และเพิ่มคอลัมน์ Pattern_Score / Pattern_Reliability_Score
+    * get_ea_candlestick_signal() คืนสัญญาณพร้อม confidence ให้ FX5_EA.PY / MPN_EA.py
+    * publish_ea_signal() / load_ea_signal() สำหรับส่งสัญญาณข้ามโปรเซสผ่านไฟล์ JSON
+- ยังคง API เดิม (scan_candlestick_patterns, scan_with_score, get_candlestick_signal)
+  เพื่อให้ FX5.py, technical_analyzer.py, weighted_strategy_30_candle.py ทำงานต่อได้
 """
+
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
 
 import pandas as pd
 import numpy as np
+
+# ------------------------------------------------------------
+# fx-candlestick-system-v1 bridge (optional — fallback to legacy scanner)
+# ------------------------------------------------------------
+_FX_CANDLE_V1_SRC = (
+    Path(__file__).resolve().parent / "fx-candlestick-system-v1" / "src"
+)
+if _FX_CANDLE_V1_SRC.is_dir() and str(_FX_CANDLE_V1_SRC) not in sys.path:
+    sys.path.insert(0, str(_FX_CANDLE_V1_SRC))
+
+FX_CANDLESTICK_V1_AVAILABLE = False
+_FX_CANDLE_V1_IMPORT_ERROR = ""
+try:
+    from fx_candlestick.detection.features import (
+        add_candle_features as _v1_add_candle_features,
+    )
+    from fx_candlestick.detection.classical import (
+        CandlestickPatterns as _V1CandlestickPatterns,
+    )
+    from fx_candlestick.detection.sequence import (
+        find_sequences as _v1_find_sequences,
+    )
+    from fx_candlestick.scoring.reliability import (
+        PATTERN_DEFINITIONS as _V1_PATTERN_DEFINITIONS,
+        score_pattern as _v1_score_pattern,
+    )
+    from fx_candlestick.scoring.confluence import (
+        AIPatternScorer as _V1PatternScorer,
+    )
+    from fx_candlestick.filters.trend import trend_ok as _v1_trend_ok
+    from fx_candlestick.filters.volatility import volatility_ok as _v1_volatility_ok
+    from fx_candlestick.filters.volume import volume_ok as _v1_volume_ok
+    from fx_candlestick.pipeline import run_pipeline as _v1_run_pipeline
+
+    FX_CANDLESTICK_V1_AVAILABLE = True
+except Exception as _exc:  # pragma: no cover - depends on optional package
+    _FX_CANDLE_V1_IMPORT_ERROR = str(_exc)
 
 # ------------------------------------------------------------
 # PATTERN_DEFINITIONS (ครบถ้วน)
@@ -85,7 +135,116 @@ PATTERN_DEFINITIONS = {
     'Three_Line_Strike_Bullish': {'trend': 'Bullish', 'type': 'Continuation', 'reliability': 'Low'},
     'Three_Line_Strike_Bearish': {'trend': 'Bearish', 'type': 'Continuation', 'reliability': 'Low'},
     'Upside_Tasuki_Gap': {'trend': 'Bullish', 'type': 'Continuation', 'reliability': 'Moderate'},
+    # --- [v2] pattern names introduced by fx-candlestick-system-v1 ---
+    'Doji': {'trend': 'Neutral', 'type': 'Reversal', 'reliability': 'Low'},
+    'Spinning_Top': {'trend': 'Neutral', 'type': 'Reversal', 'reliability': 'Low'},
+    'Long_Legged_Doji': {'trend': 'Neutral', 'type': 'Reversal', 'reliability': 'Low'},
+    'Tweezer_Top': {'trend': 'Bearish', 'type': 'Reversal', 'reliability': 'Low/Moderate'},
+    'Tweezer_Bottom': {'trend': 'Bullish', 'type': 'Reversal', 'reliability': 'Low/Moderate'},
+    'Marubozu_Bullish': {'trend': 'Bullish', 'type': 'Continuation', 'reliability': 'Low/Moderate'},
+    'Marubozu_Bearish': {'trend': 'Bearish', 'type': 'Continuation', 'reliability': 'Low/Moderate'},
+    'Counterattack_Bullish': {'trend': 'Bullish', 'type': 'Reversal', 'reliability': 'Low/Moderate'},
+    'Counterattack_Bearish': {'trend': 'Bearish', 'type': 'Reversal', 'reliability': 'Low/Moderate'},
+    # --- [v2] 3-candle colour sequences from fx_candlestick.detection.sequence ---
+    'Seq_GGR': {'trend': 'Bearish', 'type': 'Reversal', 'reliability': 'Low'},
+    'Seq_RRG': {'trend': 'Bullish', 'type': 'Reversal', 'reliability': 'Low'},
+    'Seq_GRG': {'trend': 'Bullish', 'type': 'Reversal', 'reliability': 'Low'},
+    'Seq_RGR': {'trend': 'Bearish', 'type': 'Reversal', 'reliability': 'Low'},
 }
+
+# ------------------------------------------------------------
+# fx-candlestick-system-v1 <-> legacy pattern name mapping
+# ------------------------------------------------------------
+V1_TO_LEGACY = {
+    'doji': 'Doji',
+    'hammer': 'Hammer',
+    'inverted_hammer': 'Inverted_Hammer',
+    'hanging_man': 'Hanging_Man',
+    'shooting_star': 'Shooting_Star',
+    'bullish_engulfing': 'Engulfing_Bullish',
+    'bearish_engulfing': 'Engulfing_Bearish',
+    'morning_star': 'Morning_Star',
+    'evening_star': 'Evening_Star',
+    'piercing': 'Piercing_Line',
+    'dark_cloud': 'Dark_Cloud_Cover',
+    'bullish_harami': 'Harami_Bullish',
+    'bearish_harami': 'Harami_Bearish',
+    'tweezer_top': 'Tweezer_Top',
+    'tweezer_bottom': 'Tweezer_Bottom',
+    'three_white_soldiers': 'Three_White_Soldiers',
+    'three_black_crows': 'Three_Black_Crows',
+    'marubozu_bull': 'Marubozu_Bullish',
+    'marubozu_bear': 'Marubozu_Bearish',
+    'spinning_top': 'Spinning_Top',
+    'dragonfly_doji': 'Dragonfly_Doji_Bullish',
+    'gravestone_doji': 'Gravestone_Doji_Bearish',
+    'long_legged_doji': 'Long_Legged_Doji',
+    'bullish_kicker': 'Kicking_Bullish',
+    'bearish_kicker': 'Kicking_Bearish',
+    'rising_three': 'Rising_Three_Methods',
+    'falling_three': 'Falling_Three_Methods',
+    'three_inside_up': 'Three_Inside_Up',
+    'three_inside_down': 'Three_Inside_Down',
+    'three_outside_up': 'Three_Outside_Up',
+    'three_outside_down': 'Three_Outside_Down',
+    'abandoned_baby_bull': 'Abandon_Baby_Bullish',
+    'abandoned_baby_bear': 'Abandon_Baby_Bearish',
+    'belt_hold_bull': 'Belt_Hold_Bullish',
+    'belt_hold_bear': 'Belt_Hold_Bearish',
+    'breakaway_bull': 'Breakaway_Bullish',
+    'breakaway_bear': 'Breakaway_Bearish',
+    'concealing_baby_swallow': 'Concealing_Baby_Swallow',
+    'counterattack_bull': 'Counterattack_Bullish',
+    'counterattack_bear': 'Counterattack_Bearish',
+    'doji_star_bull': 'Doji_Star_Bullish',
+    'doji_star_bear': 'Doji_Star_Bearish',
+    # sequences (fx_candlestick.detection.sequence.find_sequences)
+    'seq_GGR': 'Seq_GGR',
+    'seq_RRG': 'Seq_RRG',
+    'seq_GRG': 'Seq_GRG',
+    'seq_RGR': 'Seq_RGR',
+}
+
+# v1 reliability score (0-100) -> legacy reliability label.
+# Thresholds mirror the v1 priors (0.55/0.58/0.62 -> 55/58/62).
+_V1_RELIABILITY_THRESHOLDS = (
+    (62.0, 'High'),
+    (58.0, 'Moderate'),
+    (55.0, 'Low/Moderate'),
+    (0.0, 'Low'),
+)
+_LABEL_TO_SCORE = {
+    'High': 85.0,
+    'Moderate': 70.0,
+    'Low/Moderate': 60.0,
+    'Low': 50.0,
+}
+_RELIABILITY_MIN_SCORE = {
+    'Low': 0.0,
+    'Low/Moderate': 55.0,
+    'Moderate': 58.0,
+    'High': 62.0,
+}
+
+
+def _reliability_label(score):
+    """Convert a v1 reliability score (0-100) to a legacy reliability label."""
+    score = float(score or 0.0)
+    for threshold, label in _V1_RELIABILITY_THRESHOLDS:
+        if score >= threshold:
+            return label
+    return 'Low'
+
+
+def _column_base_score(column):
+    """Reliability score (0-100) for a pattern column, preferring v1 priors."""
+    for v1_name, legacy in V1_TO_LEGACY.items():
+        if legacy == column:
+            return float(
+                _V1_PATTERN_DEFINITIONS.get(v1_name, {}).get('reliability', 0.5)
+            ) * 100.0
+    meta = PATTERN_DEFINITIONS.get(column, {})
+    return float(_LABEL_TO_SCORE.get(meta.get('reliability'), 50.0))
 
 # ------------------------------------------------------------
 # Helper functions (เพิ่ม point parameter)
@@ -637,14 +796,102 @@ def _detect_upside_gap_two_crows(df):
     return df
 
 # ------------------------------------------------------------
+# fx-candlestick-system-v1 helpers
+# ------------------------------------------------------------
+def _normalize_ohlc_frame(df):
+    """Return a copy with Open/High/Low/Close (and optional Volume) columns."""
+    if df is None:
+        return None
+    d = df.copy()
+    rename = {}
+    for src, dst in (('open', 'Open'), ('high', 'High'), ('low', 'Low'), ('close', 'Close')):
+        if src in d.columns and dst not in d.columns:
+            rename[src] = dst
+    if 'tick_volume' in d.columns and 'Volume' not in d.columns:
+        rename['tick_volume'] = 'Volume'
+    elif 'volume' in d.columns and 'Volume' not in d.columns:
+        rename['volume'] = 'Volume'
+    if rename:
+        d = d.rename(columns=rename)
+    return d
+
+
+def _frame_to_v1_rows(df):
+    """Convert an OHLC(V) DataFrame into the lowercase row dicts v1 expects."""
+    volume = df['Volume'] if 'Volume' in df.columns else None
+    rows = []
+    for pos, (o, h, l, c) in enumerate(zip(
+        df['Open'].to_numpy(), df['High'].to_numpy(),
+        df['Low'].to_numpy(), df['Close'].to_numpy(),
+    )):
+        v = 0.0
+        if volume is not None:
+            raw = volume.iloc[pos]
+            v = float(raw) if not pd.isna(raw) else 0.0
+        rows.append({
+            'open': float(o), 'high': float(h), 'low': float(l),
+            'close': float(c), 'volume': v,
+        })
+    return rows
+
+
+def _v1_detect_columns(df, point=0.0001):
+    """Run the v1 engine and return {legacy_column: bool numpy array}."""
+    if not FX_CANDLESTICK_V1_AVAILABLE or df is None or len(df) == 0:
+        return {}
+    try:
+        rows = _frame_to_v1_rows(df)
+        rows = _v1_add_candle_features(rows, point=point)
+        signals = _V1CandlestickPatterns().detect(rows) + _v1_find_sequences(rows)
+    except Exception:
+        return {}
+    n = len(rows)
+    columns = {}
+    for signal in signals:
+        legacy = V1_TO_LEGACY.get(signal.get('pattern'))
+        if legacy is None:
+            continue
+        arr = columns.setdefault(legacy, np.zeros(n, dtype=bool))
+        idx = signal.get('index')
+        if isinstance(idx, int) and 0 <= idx < n:
+            arr[idx] = True
+    return columns
+
+
+def _estimate_point(df):
+    """Approximate instrument point size from recent candle ranges."""
+    try:
+        rng = float((df['High'] - df['Low']).tail(14).mean())
+        return max(rng * 0.1, 1e-9)
+    except Exception:
+        return 0.0001
+
+
+def run_v1_pipeline(csv_path, use_filters=False):
+    """Run the full fx-candlestick-system v1 pipeline (scan + backtest + validation).
+
+    Useful for research/backtesting CSV data with the same engine the EA
+    integration uses. Requires the fx-candlestick-system-v1 package.
+    """
+    if not FX_CANDLESTICK_V1_AVAILABLE:
+        raise RuntimeError(
+            "fx-candlestick-system-v1 is not available: " + _FX_CANDLE_V1_IMPORT_ERROR
+        )
+    return _v1_run_pipeline(csv_path, use_filters=use_filters)
+
+
+# ------------------------------------------------------------
 # ฟังก์ชันหลัก scan_candlestick_patterns (รองรับ point)
 # ------------------------------------------------------------
 def scan_candlestick_patterns(df, add_details=True, point=0.0001, drop_last=False):
+    # Accept both Open/High/Low/Close and lowercase open/high/low/close
+    # (FX5.py passes df_m1[['open','high','low','close']] directly).
     required = ['Open', 'High', 'Low', 'Close']
-    if not all(col in df.columns for col in required):
-        raise ValueError(f"DataFrame ต้องมีคอลัมน์: {required}")
-    
-    df_work = df.copy()
+    df_work = _normalize_ohlc_frame(df)
+    if df_work is None or not all(col in df_work.columns for col in required):
+        raise ValueError(
+            f"DataFrame ต้องมีคอลัมน์: {required} (รองรับตัวพิมพ์เล็ก เช่น open/high/low/close)"
+        )
     if drop_last and len(df_work) > 1:
         # FIX #10: ตัดแท่งสุดท้าย (ยังไม่ปิด) ทิ้ง กัน look-ahead / repaint
         df_work = df_work.iloc[:-1]
@@ -698,23 +945,37 @@ def scan_candlestick_patterns(df, add_details=True, point=0.0001, drop_last=Fals
     df_work = _detect_upside_gap_methods(df_work)
     df_work = _detect_upside_tasuki_gap(df_work)
     df_work = _detect_upside_gap_two_crows(df_work)
-    
+
+    # ---- [v2] merge fx-candlestick-system-v1 detections ----
+    # v1 patterns are mapped to legacy column names and OR-ed with the
+    # legacy detections, so both engines' patterns feed the same summary.
+    df_work = df_work.copy()  # consolidate blocks before adding more columns
+    if FX_CANDLESTICK_V1_AVAILABLE:
+        for col, arr in _v1_detect_columns(df_work, point=point).items():
+            if col not in df_work.columns:
+                df_work[col] = False
+            existing = df_work[col].fillna(False).astype(bool).to_numpy()
+            df_work[col] = existing | arr
+
     pattern_columns = [col for col in df_work.columns if col in PATTERN_DEFINITIONS]
     for c in pattern_columns:
         df_work[c] = df_work[c].fillna(False).astype(bool)
-    
+
     if not pattern_columns:
         df_work['Pattern_Signal'] = 'No Pattern'
         df_work['Pattern_Trend'] = ''
         df_work['Pattern_Type'] = ''
         df_work['Pattern_Reliability'] = ''
         df_work['Pattern_Count'] = 0
+        df_work['Pattern_Score'] = 0.0
+        df_work['Pattern_Reliability_Score'] = 0.0
         return df_work
 
     if not add_details:
         return df_work
 
     # ---- FIX #9: vectorized summary (แทน for-loop + .loc เดิมที่ช้ามาก) ----
+    df_work = df_work.copy()  # consolidate blocks before summary columns
     rel_rank = {'High': 4, 'Moderate': 3, 'Low/Moderate': 2, 'Low': 1}
     M = df_work[pattern_columns].to_numpy(dtype=bool)              # (n, k)
     ranks = np.array([rel_rank.get(PATTERN_DEFINITIONS[c]['reliability'], 0)
@@ -733,6 +994,10 @@ def scan_candlestick_patterns(df, add_details=True, point=0.0001, drop_last=Fals
     df_work['Pattern_Type'] = np.where(has_any, ptype[best_idx], '')
     df_work['Pattern_Reliability'] = np.where(has_any, rel[best_idx], '')
     df_work['Pattern_Count'] = M.sum(axis=1)
+    # [v2] 0-100 reliability score of the selected pattern (v1 priors preferred)
+    base_scores = np.array([_column_base_score(c) for c in pattern_columns], dtype=float)
+    df_work['Pattern_Score'] = np.where(has_any, base_scores[best_idx], 0.0)
+    df_work['Pattern_Reliability_Score'] = df_work['Pattern_Score']
     return df_work
 
 # ------------------------------------------------------------
@@ -866,6 +1131,191 @@ def get_candlestick_signal(df, point=None, min_reliability='Low', config=None):
     return signal, confidence, last['Pattern_Signal'], last['Pattern_Reliability']
 
 # ------------------------------------------------------------
+# [v2] Trade EA bridge (FX5_EA.PY / MPN_EA.py)
+# ------------------------------------------------------------
+EA_SIGNAL_DIR = Path(__file__).resolve().parent / "bot_states" / "candlestick_signals"
+
+
+def _empty_ea_signal(symbol=None, magic=None, engine='none'):
+    return {
+        'signal': 0,
+        'confidence': 0.0,
+        'decision': 'HOLD',
+        'pattern': None,
+        'patterns': [],
+        'reliability': None,
+        'reliability_score': 0.0,
+        'confluence': 0.0,
+        'direction': 0,
+        'engine': engine,
+        'symbol': symbol,
+        'magic': magic,
+        'timestamp': datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def get_ea_candlestick_signal(df, symbol=None, magic=None, point=None,
+                              min_reliability='Low', config=None,
+                              use_filters=False, drop_last=True,
+                              lookback=None):
+    """Build a trading signal from the latest closed candle for the EAs.
+
+    Uses the merged legacy + fx-candlestick-system-v1 scanner, then mixes the
+    v1 reliability prior (0-100) with the v1 confluence score (EMA20/EMA50,
+    RSI, volume) into a single confidence value (0-100).
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        OHLC(V) data; both ``Open``/``open`` and ``Volume``/``tick_volume``
+        column names are accepted. The last row is treated as the still-forming
+        candle and dropped when ``drop_last`` is True (default).
+    min_reliability : str
+        ``Low`` | ``Low/Moderate`` | ``Moderate`` | ``High`` (v1 score 0/55/58/62).
+    use_filters : bool
+        Apply the v1 trend / volatility / volume filters.
+
+    Returns
+    -------
+    dict with keys: signal (1/-1/0), confidence (0-100), decision
+    (BUY/SELL/HOLD), pattern, patterns, reliability, reliability_score,
+    confluence, direction, engine, symbol, magic, timestamp.
+    """
+    config = config if isinstance(config, dict) else {}
+    out = _empty_ea_signal(symbol, magic,
+                           'fx_candlestick_v1' if FX_CANDLESTICK_V1_AVAILABLE else 'legacy')
+    d = _normalize_ohlc_frame(df)
+    if d is None:
+        return out
+    required = ('Open', 'High', 'Low', 'Close')
+    if not all(col in d.columns for col in required):
+        return out
+    keep = list(required) + (['Volume'] if 'Volume' in d.columns else [])
+    d = d[keep].dropna(subset=list(required))
+    if lookback:
+        d = d.tail(int(lookback))
+    if drop_last and len(d) > 3:
+        d = d.iloc[:-1]
+    if len(d) < 3:
+        return out
+    d = d.reset_index(drop=True)
+    if point is None:
+        point = _estimate_point(d)
+
+    try:
+        scanned = scan_candlestick_patterns(d, add_details=True, point=point)
+    except Exception:
+        return out
+    if scanned is None or scanned.empty:
+        return out
+
+    row = scanned.iloc[-1]
+    name = row.get('Pattern_Signal', 'No Pattern')
+    if name == 'No Pattern':
+        return out
+    trend = row.get('Pattern_Trend', '')
+    direction = 1 if trend == 'Bullish' else (-1 if trend == 'Bearish' else 0)
+    if direction == 0:
+        return out
+
+    reliability_score = float(row.get('Pattern_Score', 0.0) or 0.0)
+    if reliability_score < _RELIABILITY_MIN_SCORE.get(min_reliability, 0.0):
+        return out
+
+    patterns = []
+    agreeing = 0
+    for column, meta in PATTERN_DEFINITIONS.items():
+        if column not in scanned.columns:
+            continue
+        try:
+            hit = bool(row[column])
+        except Exception:
+            hit = False
+        if not hit:
+            continue
+        patterns.append(column.replace('_', ' '))
+        if meta.get('trend') == trend:
+            agreeing += 1
+
+    confluence = 50.0
+    if FX_CANDLESTICK_V1_AVAILABLE:
+        try:
+            rows = _v1_add_candle_features(_frame_to_v1_rows(d), point=point)
+            idx = len(rows) - 1
+            confluence = float(_V1PatternScorer().score(rows, idx, direction))
+            if use_filters and not (
+                _v1_trend_ok(rows, idx, direction)
+                and _v1_volatility_ok(rows[idx])
+                and _v1_volume_ok(rows, idx)
+            ):
+                return out
+        except Exception:
+            confluence = 50.0
+
+    confidence = 0.55 * reliability_score + 0.45 * confluence
+    confidence += min(8.0, 3.0 * max(0, agreeing - 1))
+    confidence = max(0.0, min(100.0, confidence))
+
+    out.update({
+        'signal': direction,
+        'confidence': round(confidence, 2),
+        'decision': 'BUY' if direction > 0 else 'SELL',
+        'pattern': name,
+        'patterns': patterns,
+        'reliability': row.get('Pattern_Reliability') or _reliability_label(reliability_score),
+        'reliability_score': round(reliability_score, 2),
+        'confluence': round(confluence, 2),
+        'direction': direction,
+    })
+    return out
+
+
+def _signal_file_path(symbol, magic=None, directory=None):
+    base = Path(directory) if directory else EA_SIGNAL_DIR
+    safe = ''.join(
+        ch if (ch.isalnum() or ch in '-_.') else '_' for ch in str(symbol or 'UNKNOWN')
+    )
+    suffix = f'_{magic}' if magic is not None else ''
+    return base / f'{safe}{suffix}.json'
+
+
+def publish_ea_signal(signal, directory=None):
+    """Atomically write an EA signal dict to a JSON file (cross-process bridge)."""
+    if not isinstance(signal, dict):
+        return None
+    path = _signal_file_path(signal.get('symbol'), signal.get('magic'), directory)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = dict(signal)
+    payload.setdefault('timestamp', datetime.now(timezone.utc).isoformat())
+    tmp = path.with_suffix(path.suffix + '.tmp')
+    with open(tmp, 'w', encoding='utf-8') as handle:
+        json.dump(payload, handle, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+    return str(path)
+
+
+def load_ea_signal(symbol, magic=None, directory=None, max_age_sec=180):
+    """Read a signal published by publish_ea_signal(); returns None if absent/stale."""
+    path = _signal_file_path(symbol, magic, directory)
+    try:
+        with open(path, encoding='utf-8') as handle:
+            data = json.load(handle)
+    except Exception:
+        return None
+    if max_age_sec:
+        try:
+            stamp = datetime.fromisoformat(str(data.get('timestamp')))
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            age = (datetime.now(timezone.utc) - stamp).total_seconds()
+            if age > float(max_age_sec):
+                return None
+        except Exception:
+            pass
+    return data
+
+
+# ------------------------------------------------------------
 # ตัวอย่างการใช้งาน (ทดสอบ)
 # ------------------------------------------------------------
 if __name__ == "__main__":
@@ -876,5 +1326,9 @@ if __name__ == "__main__":
         'Close': [102, 101, 102, 106, 107, 105, 108]
     }
     df = pd.DataFrame(data)
+    print(f"fx-candlestick-system-v1 available: {FX_CANDLESTICK_V1_AVAILABLE}"
+          + (f" ({_FX_CANDLE_V1_IMPORT_ERROR})" if not FX_CANDLESTICK_V1_AVAILABLE else ""))
     scanned = scan_candlestick_patterns(df)
-    print(scanned[['Open', 'High', 'Low', 'Close', 'Pattern_Signal', 'Pattern_Trend', 'Pattern_Type', 'Pattern_Reliability']])
+    print(scanned[['Open', 'High', 'Low', 'Close', 'Pattern_Signal', 'Pattern_Trend',
+                   'Pattern_Type', 'Pattern_Reliability', 'Pattern_Score']])
+    print("EA signal:", get_ea_candlestick_signal(df, symbol='TEST'))

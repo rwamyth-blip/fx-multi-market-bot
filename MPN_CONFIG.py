@@ -167,6 +167,13 @@ CONFIG = {
     "legacy_min_score": 4,
     "legacy_debug": True,
 
+    # fx-candlestick-system v1 (candlestick_scanner5) — EA integration
+    "use_candlestick_ea": True,              # MPN_EA อ่านสัญญาณ candlestick v1
+    "candlestick_ea_weight": 0.25,           # agree=boost / opposite=penalty
+    "candlestick_min_reliability": "Low",    # Low | Low/Moderate | Moderate | High
+    "candlestick_use_filters": False,        # เปิด trend/volatility/volume filter ของ v1
+    "use_candlestick_signal_file": False,    # True = อ่านไฟล์จาก publish_ea_signal() ก่อน
+
     "use_favorite": True,
     "use_bullish": True,
     "use_bearish": True,

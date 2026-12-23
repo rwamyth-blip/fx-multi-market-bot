@@ -13,6 +13,20 @@ Both engines can run at the same time because they use separate magic numbers, p
 
 ---
 
+## What's new in 1.0.1
+
+- Candlestick scanner now bridges to `fx-candlestick-system-v1` (`fx_candlestick`):
+  42 classical patterns + 3-candle sequences, reliability/confluence scoring,
+  trend/volatility/volume filters, backtest and null calibration.
+- `candlestick_scanner5.py` accepts lowercase (`open/high/low/close`) and
+  uppercase OHLC columns (fixes the FX5.py scanner fallback).
+- `FX5_EA.PY` and `MPN_EA.py` blend the candlestick signal
+  (`use_candlestick_ea`, `candlestick_ea_weight`, `candlestick_min_reliability`).
+- Added `get_ea_candlestick_signal()`, JSON signal bridge
+  (`publish_ea_signal` / `load_ea_signal`) and `run_v1_pipeline()`.
+
+---
+
 ## Features
 
 - Multi-market symbol registry: Forex, Gold/Commodities, Crypto, Thai/US/JP/HK/EU/India stocks and indices
@@ -234,4 +248,4 @@ The repository `.gitignore` excludes these files. If a secret is ever exposed, r
 
 This project is a trading automation tool, not a promise of profit. Market conditions, broker execution, spreads, slippage, and connectivity can cause losses. You are responsible for testing, monitoring, and complying with the laws and broker rules that apply to you.
 
-**Version:** 1.0.0
+**Version:** 1.0.1

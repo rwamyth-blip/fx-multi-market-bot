@@ -201,6 +201,17 @@ except ImportError as e:
     _AI_BRIDGE_AVAILABLE = False
     print(f"⚠️ AI Context Bridge not available: {e}")
 
+# --- fx-candlestick-system v1 scanner (candlestick_scanner5) ---
+_CANDLE_EA_AVAILABLE = False
+get_ea_candlestick_signal = None
+load_ea_signal = None
+try:
+    from candlestick_scanner5 import get_ea_candlestick_signal, load_ea_signal
+    _CANDLE_EA_AVAILABLE = True
+    print("✅ candlestick_scanner5 (fx-candlestick-system-v1) loaded")
+except Exception as e:
+    print(f"⚠️ candlestick_scanner5 not available: {e}")
+
 # ------------------------------------------------------------
 # State file management
 # ------------------------------------------------------------
@@ -1033,6 +1044,37 @@ def main():
                 legacy_signal, legacy_confidence, legacy_decision, legacy_patterns = \
                     get_legacy_signal(symbol, df_m1)
 
+                # ----- fx-candlestick-system v1 (candlestick_scanner5) -----
+                candle_signal = 0
+                candle_confidence = 0.0
+                candle_decision = "HOLD"
+                candle_pattern = None
+                use_candle = bool(CONFIG.get("use_candlestick_ea", True))
+                if use_candle and _CANDLE_EA_AVAILABLE:
+                    try:
+                        candle = None
+                        if CONFIG.get("use_candlestick_signal_file", False):
+                            candle = load_ea_signal(symbol, CONFIG.get("magic"))
+                        if not candle or not candle.get("signal"):
+                            candle = get_ea_candlestick_signal(
+                                df_m1,
+                                symbol=symbol,
+                                magic=CONFIG.get("magic"),
+                                min_reliability=CONFIG.get(
+                                    "candlestick_min_reliability", "Low"
+                                ),
+                                config=CONFIG,
+                                use_filters=CONFIG.get("candlestick_use_filters", False),
+                            )
+                        if candle:
+                            candle_signal = int(candle.get("signal", 0))
+                            candle_confidence = float(candle.get("confidence", 0.0))
+                            candle_decision = candle.get("decision", "HOLD")
+                            candle_pattern = candle.get("pattern")
+                    except Exception as e:
+                        if CONFIG.get("debug"):
+                            print(f"   ⚠️ Candlestick scanner error {symbol}: {e}")
+
                 # ----- Combine Signals -----
                 final_signal = mpn_signal
                 final_confidence = mpn_confidence
@@ -1073,6 +1115,17 @@ def main():
                         final_confidence = max(0.0, final_confidence -
                                                legacy_confidence * legacy_weight)
 
+                # [v1] fx-candlestick-system blend — agree=boost, opposite=penalty
+                # (candlestick alone never opens a trade; it needs MPN/External direction)
+                candle_weight = float(CONFIG.get("candlestick_ea_weight", 0.25) or 0)
+                if candle_signal != 0 and candle_weight > 0 and final_signal != 0:
+                    if final_signal == candle_signal:
+                        final_confidence = min(100.0, final_confidence +
+                                               candle_confidence * candle_weight)
+                    else:
+                        final_confidence = max(0.0, final_confidence -
+                                               candle_confidence * candle_weight)
+
                 # Apply minimum confidence filter
                 min_conf = CONFIG.get('min_confidence', 50)
                 if final_signal != 0 and final_confidence < min_conf:
@@ -1087,6 +1140,9 @@ def main():
                 if CONFIG.get("use_legacy", True):
                     print(f"   📊 Legacy: {legacy_decision} (conf={legacy_confidence}%, "
                           f"patterns={len(legacy_patterns)})", flush=True)
+                if use_candle and _CANDLE_EA_AVAILABLE:
+                    print(f"   📊 Candlestick: {candle_decision} "
+                          f"(conf={candle_confidence:.1f}%, pattern={candle_pattern})", flush=True)
                 print(f"   📊 Combined: {final_decision} (conf={final_confidence:.1f}%)", flush=True)
 
                 # ============================================================

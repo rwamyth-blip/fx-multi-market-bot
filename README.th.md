@@ -13,6 +13,20 @@
 
 ---
 
+## มีอะไรใหม่ใน 1.0.1
+
+- ตัวสแกนแท่งเทียนเชื่อมกับ `fx-candlestick-system-v1` (`fx_candlestick`):
+  42 classical patterns + sequence 3 แท่ง, reliability/confluence scoring,
+  trend/volatility/volume filters, backtest และ null calibration
+- `candlestick_scanner5.py` รองรับคอลัมน์ตัวพิมพ์เล็ก (`open/high/low/close`)
+  และตัวพิมพ์ใหญ่ (แก้ปัญหาที่ `FX5.py` เรียกสแกนเนอร์แล้วตกไปใช้ fallback)
+- `FX5_EA.PY` และ `MPN_EA.py` blend สัญญาณ candlestick
+  (`use_candlestick_ea`, `candlestick_ea_weight`, `candlestick_min_reliability`)
+- เพิ่ม `get_ea_candlestick_signal()`, JSON signal bridge
+  (`publish_ea_signal` / `load_ea_signal`) และ `run_v1_pipeline()`
+
+---
+
 ## คุณสมบัติ
 
 - Symbol registry หลายตลาด: Forex, ทองคำ/Commodity, Crypto, หุ้นและดัชนี ไทย/US/JP/HK/EU/อินเดีย
@@ -214,4 +228,4 @@ FX Multi‑Market Bot – Version 1.0/
 
 โครงการนี้เป็นเครื่องมือ automation สำหรับการเทรด ไม่ได้สัญญาว่าจะมีกำไร สภาวะตลาด การ execute ของโบรกเกอร์ spread slippage และการเชื่อมต่อ อาจทำให้เกิดการขาดทุนได้ คุณต้องรับผิดชอบในการทดสอบ ติดตามผล และปฏิบัติตามกฎหมาย/กฎของโบรกเกอร์ที่เกี่ยวข้อง
 
-**Version:** 1.0.0
+**Version:** 1.0.1

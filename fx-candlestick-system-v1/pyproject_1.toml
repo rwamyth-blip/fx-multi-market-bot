@@ -1,0 +1,17 @@
+[build-system]
+requires=["setuptools>=68"]
+build-backend="setuptools.build_meta"
+[project]
+name="fx-candlestick-system"
+version="0.1.0"
+description="Unified candlestick pattern detection, scoring, backtest and null-calibration system"
+requires-python=">=3.10"
+dependencies=[]
+[project.optional-dependencies]
+data=["yfinance","pandas"]
+dashboard=["dash","plotly"]
+dev=["pytest"]
+[project.scripts]
+fx-candlestick="fx_candlestick.interfaces.cli:main"
+[tool.setuptools.packages.find]
+where=["src"]
